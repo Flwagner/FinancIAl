@@ -68,8 +68,8 @@ test('anciens scénarios rapprochés par nom, catégorie renommée et ambiguït�
 });
 test('barème fiscal par enveloppe et reprise explicite sans toucher aux rendements', () => {
   assert.equal(defaultTaxRate('Livret A', 'Direct'), 0);
-  assert.equal(defaultTaxRate('SCPI', 'Direct'), 42);
-  assert.equal(defaultTaxRate('Bricks', 'Direct'), 42);
+  assert.equal(defaultTaxRate('SCPI', 'Direct'), 25);
+  assert.equal(defaultTaxRate('Bricks', 'Direct'), 31.4);
   assert.equal(defaultTaxRate('Actions', 'PEA'), 18.6);
   assert.equal(defaultTaxRate('Actions', 'PEE'), 18.6);
   assert.equal(defaultTaxRate('Actions', 'CTO'), 31.4);
@@ -79,7 +79,7 @@ test('barème fiscal par enveloppe et reprise explicite sans toucher aux rendeme
   const defaults = simulationDefaults(data, emptyMarket);
   assert.equal(defaults.positions[0].tax, 18.6);
   assert.equal(defaults.positions[0].taxableGain, true);
-  assert.equal(defaults.positions[1].tax, 42);
+  assert.equal(defaults.positions[1].tax, 25);
   assert.equal(defaults.positions[1].taxableGain, false);
   const line: SimulationLine = { id: 'line', name: 'Renommée', sourcePositionId: 'etf',
     allocation: 50, investmentWeight: 50, growth: 3, income: 1, reinvest: false, tax: 5 };

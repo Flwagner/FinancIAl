@@ -12,9 +12,11 @@ export type SimulationDefault = Pick<SimulationLine, 'name' | 'growth' | 'income
 export function defaultTaxRate(category: string, envelope: string): number {
   const basket = envelope.trim();
   if (category === 'Livret A') return 0;
-  // Régime réel, TMI 30 avec quelques charges : 42 % des loyers bruts.
-  // À ajuster selon l’avis d’imposition (46–47 % sans emprunt ni travaux).
-  if (category === 'SCPI' || category === 'Bricks') return 42;
+  // SCPI : taux effectif global (France + Europe) constaté sur l’avis
+  // d’imposition, régime réel. À ajuster si la TMI change.
+  if (category === 'SCPI') return 25;
+  // Bricks : flat taxe, comme un revenu du capital.
+  if (category === 'Bricks') return 31.4;
   if (basket === 'PEA' || basket === 'PEE' || basket === 'PEA-PME') return 18.6;
   if (basket === 'Assurance vie') return 26.1;
   // CTO, direct : plus-value mobilière au PFU 2026 (12,8 % + 18,6 %).
@@ -28,7 +30,9 @@ function rates(category: string, rate: number) {
     : { growth: rate, income: 0, reinvest: true };
 }
 function taxes(category: string, envelope: string) {
-  return { tax: defaultTaxRate(category, envelope), taxableGain: category !== 'SCPI' && category !== 'Bricks' };
+  // Seule la SCPI relève de la plus-value immobilière exonérée ; Bricks est
+  // traité comme un revenu du capital à la flat taxe.
+  return { tax: defaultTaxRate(category, envelope), taxableGain: category !== 'SCPI' };
 }
 export function simulationDefaults(data: Portfolio, market: MarketData) {
   const live = livePositions(currentSnapshot(data), market);
@@ -49,7 +53,7 @@ export function simulationDefaults(data: Portfolio, market: MarketData) {
       ? held.reduce((sum, p) => sum + p.amount * defaultTaxRate(p.category, p.envelope), 0) / amount
       : defaultTaxRate(category, 'Direct');
     return { name: category, amount, sourceCategory: category, ...rates(category, rate),
-      tax: Number(tax.toFixed(2)), taxableGain: category !== 'SCPI' && category !== 'Bricks' };
+      tax: Number(tax.toFixed(2)), taxableGain: category !== 'SCPI' };
   });
   return { positions, categories, warnings: live.warnings };
 }

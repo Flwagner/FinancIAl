@@ -88,7 +88,7 @@ export function projectGroupedScenario(scenario: Scenario, years: number, defaul
       reinvest: group.reinvest,
       tax: taxEnabled ? group.tax : 0,
       // Plus-value immobilière exonérée après 22 ans d’IR et 30 ans de PS.
-      taxableGain: group.name !== 'SCPI' && group.name !== 'Bricks',
+      taxableGain: group.name !== 'SCPI',
     })),
   }, years, { inflation: options.inflation });
 }

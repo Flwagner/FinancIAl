@@ -30,7 +30,7 @@ test('une ligne SCPI et une ligne Actions globale, taux et allocations pondéré
   assert.deepEqual(groups.map(g => g.name), ['SCPI', 'Actions']);
   assert.equal(groups[0].members.length, 2); assert.equal(groups[1].members.length, 3);
   near(groups[0].income, 7); near(groups[1].growth, 12.67);
-  near(groups[0].tax, 42); near(groups[1].tax, 18.6);
+  near(groups[0].tax, 25); near(groups[1].tax, 18.6);
   near(groups[0].allocation, 40); near(groups[1].investmentWeight, 60);
   assert.deepEqual(lines, original);
   const scenario = { id: 's', name: 'Test', capital: 10000, monthly: 100, redirect: 50, lines };
