@@ -1,10 +1,10 @@
-import { projectScenario, scenarioErrors, type Scenario, type SimulationLine } from './projection';
+import { projectScenario, scenarioErrors, type ProjectionPoint, type Scenario, type SimulationLine } from './projection';
 import type { simulationDefaults } from './simulation-defaults';
 import { currentAllocationTarget } from './portfolio';
 
 export type SimulationGroup = {
   id: string; name: string; grouped: boolean; members: SimulationLine[];
-  allocation: number; investmentWeight: number; growth: number; income: number;
+  allocation: number; investmentWeight: number; growth: number; income: number; tax: number;
   reinvest: boolean; mixedReinvestment: boolean;
 };
 type Defaults = ReturnType<typeof simulationDefaults>;
@@ -31,9 +31,10 @@ export function simulationGroups(lines: SimulationLine[], defaults: Defaults): S
   const grouped = [...groups.entries()].sort(([, a], [, b]) => priority(a.name) - priority(b.name)).map(([id, group]) => {
     const allocation = group.members.reduce((sum, l) => sum + l.allocation, 0);
     const investmentWeight = group.members.reduce((sum, l) => sum + l.investmentWeight, 0);
-    const weighted = (field: 'growth' | 'income') => group.members.reduce((sum, l) =>
-      sum + l[field] * (allocation ? l.allocation / allocation : investmentWeight ? l.investmentWeight / investmentWeight : 1 / group.members.length), 0);
+    const weighted = (field: 'growth' | 'income' | 'tax') => group.members.reduce((sum, l) =>
+      sum + ((l[field] ?? 0) * (allocation ? l.allocation / allocation : investmentWeight ? l.investmentWeight / investmentWeight : 1 / group.members.length)), 0);
     return { ...group, id, allocation, investmentWeight, growth: Number(weighted('growth').toFixed(2)), income: Number(weighted('income').toFixed(2)),
+      tax: Number(weighted('tax').toFixed(2)),
       reinvest: group.members.every(l => l.reinvest), mixedReinvestment: group.members.some(l => l.reinvest) && group.members.some(l => !l.reinvest) };
   });
   // Répartir les centièmes résiduels garantit des pourcentages visibles totalisant
@@ -70,10 +71,12 @@ export function groupedScenarioErrors(scenario: Scenario, defaults: Defaults): s
   return simulationGroups(scenario.lines, defaults).filter(group => group.mixedReinvestment)
     .map(group => `Choisis un réinvestissement global pour la poche « ${group.name} » : les anciennes lignes ont des choix différents.`);
 }
-export function projectGroupedScenario(scenario: Scenario, years: number, defaults: Defaults) {
+export function projectGroupedScenario(scenario: Scenario, years: number, defaults: Defaults,
+  options: { inflation?: number; tax?: boolean } = {}): ProjectionPoint[] {
   const errors = groupedScenarioErrors(scenario, defaults);
   if (errors.length) throw new Error(errors.join(' '));
   const groups = simulationGroups(scenario.lines, defaults);
+  const taxEnabled = options.tax !== false;
   return projectScenario({
     ...scenario,
     lines: groups.map(group => ({
@@ -83,6 +86,9 @@ export function projectGroupedScenario(scenario: Scenario, years: number, defaul
       investmentWeight: Math.min(100, group.investmentWeight),
       growth: Number(group.growth.toFixed(2)), income: Number(group.income.toFixed(2)),
       reinvest: group.reinvest,
+      tax: taxEnabled ? group.tax : 0,
+      // Plus-value immobilière exonérée après 22 ans d’IR et 30 ans de PS.
+      taxableGain: group.name !== 'SCPI' && group.name !== 'Bricks',
     })),
-  }, years);
+  }, years, { inflation: options.inflation });
 }

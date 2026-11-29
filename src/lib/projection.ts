@@ -3,6 +3,11 @@ export type SimulationLine = {
   reinvest: boolean; investmentWeight: number;
   sourcePositionId?: string; sourceCategory?: string;
   displayGroup?: string;
+  // Taux effectif d'imposition, appliqué aux revenus chaque année et à la
+  // plus-value à la sortie. Absent = 0 (scénarios antérieurs à la fiscalité).
+  tax?: number;
+  // false = plus-value exonérée (SCPI et Bricks, plus-value immobilière).
+  taxableGain?: boolean;
 };
 export type Scenario = {
   id: string; name: string; capital: number; monthly: number; redirect: number;
@@ -12,7 +17,11 @@ export type ProjectionPoint = {
   year: number; invested: number; consumed: number; total: number; contributions: number;
   gains: number; annualIncome: number; distributions: number; redirected: number;
   balances: number[];
+  // Impôt cumulé sur les revenus, impôt de sortie si vente à cette date, et
+  // valorisation nette correspondante.
+  taxes: number; exitTax: number; netTotal: number; netBalances: number[];
 };
+export type ProjectionOptions = { inflation?: number };
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export function normalizeSimulationInputs(scenario: Scenario): Scenario {
   return { ...scenario, capital: Math.round(scenario.capital), monthly: Math.round(scenario.monthly),
@@ -29,8 +38,9 @@ export function scenarioErrors(s: Scenario): string[] {
   if (s.lines.some(l => !l.name.trim() || typeof l.reinvest !== 'boolean'
     || ![l.allocation, l.growth, l.income, l.investmentWeight].every(Number.isFinite)
     || l.allocation < 0 || l.allocation > 100 || l.investmentWeight < 0 || l.investmentWeight > 100
-    || l.growth < -100 || l.growth > 100 || l.income < 0 || l.income > 100)) {
-    errors.push('Chaque ligne doit avoir un nom, des répartitions de 0 à 100 %, une variation de −100 à 100 % et des revenus de 0 à 100 %.');
+    || l.growth < -100 || l.growth > 100 || l.income < 0 || l.income > 100
+    || (l.tax !== undefined && (!Number.isFinite(l.tax) || l.tax < 0 || l.tax > 100)))) {
+    errors.push('Chaque ligne doit avoir un nom, des répartitions de 0 à 100 %, une variation de −100 à 100 %, des revenus de 0 à 100 % et une fiscalité de 0 à 100 %.');
   }
   if (Math.abs(sum(s.lines.map(l => l.allocation)) - 100) > .011) errors.push('L’allocation initiale doit totaliser 100 %.');
   if (Math.abs(sum(s.lines.map(l => l.investmentWeight)) - 100) > .011) errors.push('La répartition des investissements libres doit totaliser 100 %.');
@@ -40,41 +50,90 @@ export function scenarioErrors(s: Scenario): string[] {
 // Revenus versés sur le capital de début de mois ; apports en fin de mois.
 // La valeur et les revenus sont deux hypothèses distinctes : un ETF capitalisant
 // utilise un rendement global dans growth, avec income = 0.
-export function projectScenario(s: Scenario, years = 20): ProjectionPoint[] {
+// Fiscalité : revenus taxés chaque année, plus-value taxée à la sortie sur le
+// prix de revient ; l’impôt de sortie est une valorisation, jamais un prélèvement
+// sur le capital composé.
+// Inflation : le calcul reste nominal, puis chaque sortie est ramenée en euros
+// constants (stocks à l’échéance, flux cumulés mois par mois).
+export function projectScenario(s: Scenario, years = 20, options: ProjectionOptions = {}): ProjectionPoint[] {
   const errors = scenarioErrors(s);
   if (errors.length) throw new Error(errors.join(' '));
   if (!Number.isInteger(years) || years < 1 || years > 30) throw new Error('Horizon invalide.');
+  const inflation = options.inflation ?? 0;
+  if (!Number.isFinite(inflation) || inflation < 0 || inflation > 20) throw new Error('Inflation invalide.');
   const { capital, monthly, redirect } = normalizeSimulationInputs(s);
   // Tolérance de saisie pour les centièmes : normaliser le léger résidu
   // évite de créer/perdre du capital avec une somme affichée à 99,99 %.
   const allocationTotal = sum(s.lines.map(l => l.allocation));
   const investmentTotal = sum(s.lines.map(l => l.investmentWeight));
+  const rate = (l: SimulationLine) => Math.min(100, Math.max(0, l.tax ?? 0));
+  const gainRate = (l: SimulationLine) => l.taxableGain === false ? 0 : rate(l);
   let balances = s.lines.map(l => capital * l.allocation / allocationTotal);
-  let contributions = capital, distributions = 0, redirected = 0;
+  let basis = [...balances];
+  let contributions = capital, distributions = 0, redirected = 0, taxes = 0;
+  // Flux cumulés en euros constants : accumulés mois par mois pour rester exacts.
+  let realContributions = capital, realDistributions = 0, realRedirected = 0, realConsumed = 0, realTaxes = 0;
   const points: ProjectionPoint[] = [];
+  const deflator = (month: number) => Math.pow(1 + inflation / 100, month / 12);
   const point = (year: number) => {
     const invested = sum(balances);
-    const total = invested;
-    points.push({ year, invested, consumed: distributions - redirected, total, contributions, gains: total - contributions,
-      annualIncome: sum(balances.map((b, i) => b * s.lines[i].income / 100)),
-      distributions, redirected, balances: [...balances] });
+    const exitTax = s.lines.reduce((total, l, i) =>
+      total + Math.max(0, balances[i] - basis[i]) * gainRate(l) / 100, 0);
+    const netBalances = balances.map((balance, i) =>
+      balance - Math.max(0, balance - basis[i]) * gainRate(s.lines[i]) / 100);
+    const netTotal = invested - exitTax;
+    const annualIncome = sum(balances.map((balance, i) => balance * s.lines[i].income / 100));
+    const consumed = distributions - redirected - taxes;
+    const d = deflator(year * 12);
+    points.push({
+      year,
+      invested: invested / d,
+      consumed: inflation ? realConsumed : consumed,
+      total: invested / d,
+      contributions: inflation ? realContributions : contributions,
+      gains: (inflation ? invested / d - realContributions : invested - contributions),
+      annualIncome: annualIncome / d,
+      distributions: inflation ? realDistributions : distributions,
+      redirected: inflation ? realRedirected : redirected,
+      balances: balances.map(balance => balance / d),
+      taxes: inflation ? realTaxes : taxes,
+      exitTax: exitTax / d,
+      netTotal: netTotal / d,
+      netBalances: netBalances.map(balance => balance / d),
+    });
   };
   point(0);
   for (let month = 1; month <= years * 12; month++) {
-    let availableIncome = 0;
+    const d = deflator(month);
+    let grossPaid = 0, netPaid = 0, paidTax = 0;
     balances = balances.map((balance, i) => {
       const l = s.lines[i];
       const income = balance * l.income / 1200;
+      const incomeTax = Math.max(0, income) * rate(l) / 100;
+      const netIncome = income - incomeTax;
       const growth = Math.pow(1 + l.growth / 100, 1 / 12);
-      if (!l.reinvest) availableIncome += income;
-      return balance * growth + (l.reinvest ? income : 0);
+      if (!l.reinvest) { grossPaid += income; netPaid += netIncome; paidTax += incomeTax; }
+      // Les revenus réinvestis augmentent le prix de revient : ils ont déjà été
+      // imposés l’année de leur versement et ne le seront pas une deuxième fois.
+      if (l.reinvest) basis[i] += netIncome;
+      return balance * growth + (l.reinvest ? netIncome : 0);
     });
-    const reinjected = availableIncome * (redirect / 100);
-    distributions += availableIncome;
+    const reinjected = netPaid * (redirect / 100);
+    distributions += grossPaid;
+    taxes += paidTax;
     redirected += reinjected;
+    realDistributions += grossPaid / d;
+    realTaxes += paidTax / d;
+    realRedirected += reinjected / d;
+    realConsumed += (netPaid - reinjected) / d;
     // Les revenus non réinvestis sont consommés, jamais ajoutés au patrimoine.
     contributions += monthly;
-    balances = balances.map((b, i) => b + (monthly + reinjected) * s.lines[i].investmentWeight / investmentTotal);
+    realContributions += monthly / d;
+    balances = balances.map((b, i) => {
+      const add = (monthly + reinjected) * s.lines[i].investmentWeight / investmentTotal;
+      basis[i] += add;
+      return b + add;
+    });
     if (month % 12 === 0) point(month / 12);
   }
   return points;

@@ -30,6 +30,7 @@ test('une ligne SCPI et une ligne Actions globale, taux et allocations pondéré
   assert.deepEqual(groups.map(g => g.name), ['SCPI', 'Actions']);
   assert.equal(groups[0].members.length, 2); assert.equal(groups[1].members.length, 3);
   near(groups[0].income, 7); near(groups[1].growth, 12.67);
+  near(groups[0].tax, 42); near(groups[1].tax, 18.6);
   near(groups[0].allocation, 40); near(groups[1].investmentWeight, 60);
   assert.deepEqual(lines, original);
   const scenario = { id: 's', name: 'Test', capital: 10000, monthly: 100, redirect: 50, lines };
@@ -126,7 +127,10 @@ test('portefeuille détaillé et scénario global aux mêmes valeurs affichées 
       { id: 'scpi', name: 'SCPI', sourceCategory: 'SCPI', allocation: 40, investmentWeight: 40, growth: 0, income: 7, reinvest: false },
       { id: 'actions', name: 'Actions', sourceCategory: 'Actions', allocation: 60, investmentWeight: 60, growth: 12.67, income: 0, reinvest: true },
     ] };
-  const a = projectGroupedScenario(current, 20, defaults), b = projectGroupedScenario(global, 20, defaults);
+  // Test d’équivalence du regroupement : on neutralise la fiscalité, qui
+  // n’est portée que par les lignes issues du portefeuille détaillé.
+  const a = projectGroupedScenario(current, 20, defaults, { tax: false });
+  const b = projectGroupedScenario(global, 20, defaults, { tax: false });
   for (let year = 0; year <= 20; year++) {
     assert.ok(Math.abs(a[year].total - b[year].total) < 1e-6);
     assert.ok(Math.abs(a[year].invested - b[year].invested) < 1e-6);
@@ -139,7 +143,7 @@ test('les revenus utilisent eux aussi exactement le taux affiché à deux décim
     { ...lines[0], allocation: 25, investmentWeight: 25, income: 4.12345, reinvest: true },
     { ...lines[1], allocation: 75, investmentWeight: 75, income: 8.98765, reinvest: true },
   ] };
-  const end = projectGroupedScenario(scenario, 20, defaults)[20];
+  const end = projectGroupedScenario(scenario, 20, defaults, { tax: false })[20];
   assert.ok(Math.abs(end.total - 10000 * (1 + .0777 / 12) ** 240) < 1e-6);
   assert.ok(Math.abs(end.annualIncome - end.total * .0777) < 1e-6);
 });
@@ -190,4 +194,15 @@ test('modifier une poche sans versement initial conserve exactement le montant d
   const group = simulationGroups(lines, defaults)[0];
   const changed = updateSimulationGroup(lines, group, { investmentWeight: 100 });
   near(changed[0].investmentWeight + changed[1].investmentWeight, 100);
+});
+test('la fiscalité de la poche est pondérée par l’allocation et une saisie de groupe s’applique aux membres', () => {
+  const { defaults, lines } = setup();
+  const mixed = lines.map((l, i) => ({ ...l, tax: i === 0 ? 30 : i === 1 ? 50 : 20 }));
+  const groups = simulationGroups(mixed, defaults);
+  // SCPI : allocations 10 et 30, donc (30 × 10 + 50 × 30) / 40 = 45.
+  near(groups[0].tax, 45);
+  near(groups[1].tax, 20);
+  const changed = updateSimulationGroup(mixed, groups[1], { tax: 12 });
+  assert.ok(changed.filter(l => groups[1].members.some(m => m.id === l.id)).every(l => l.tax === 12));
+  assert.equal(changed[0].tax, 30, 'les autres poches ne bougent pas');
 });

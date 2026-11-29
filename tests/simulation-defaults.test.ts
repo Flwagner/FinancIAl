@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { refreshSimulationRates, simulationDefaults } from '../src/lib/simulation-defaults';
+import { defaultTaxRate, refreshSimulationRates, refreshTaxRates, simulationDefaults } from '../src/lib/simulation-defaults';
 import type { Portfolio, Position } from '../src/lib/portfolio';
 import type { MarketData } from '../src/lib/market';
 import type { SimulationLine } from '../src/lib/projection';
@@ -65,4 +65,28 @@ test('anciens scénarios rapprochés par nom, catégorie renommée et ambiguït�
   assert.equal(refreshSimulationRates([{ ...line, name: 'Renommée', sourceCategory: 'Actions' }], defaults).lines[0].growth, 8);
   const ambiguous = simulationDefaults(portfolio([position({}), position({ id: 'two' })]), emptyMarket);
   assert.equal(refreshSimulationRates([line], ambiguous).updated, 0);
+});
+test('barème fiscal par enveloppe et reprise explicite sans toucher aux rendements', () => {
+  assert.equal(defaultTaxRate('Livret A', 'Direct'), 0);
+  assert.equal(defaultTaxRate('SCPI', 'Direct'), 42);
+  assert.equal(defaultTaxRate('Bricks', 'Direct'), 42);
+  assert.equal(defaultTaxRate('Actions', 'PEA'), 18.6);
+  assert.equal(defaultTaxRate('Actions', 'PEE'), 18.6);
+  assert.equal(defaultTaxRate('Actions', 'CTO'), 31.4);
+  assert.equal(defaultTaxRate('Or', 'CTO'), 31.4);
+  assert.equal(defaultTaxRate('Assurance vie (fonds €)', 'Assurance vie'), 26.1);
+  const data = portfolio([position({ rate: 8 }), position({ id: 'scpi', name: 'SCPI', category: 'SCPI', envelope: 'Direct', rate: 6 })]);
+  const defaults = simulationDefaults(data, emptyMarket);
+  assert.equal(defaults.positions[0].tax, 18.6);
+  assert.equal(defaults.positions[0].taxableGain, true);
+  assert.equal(defaults.positions[1].tax, 42);
+  assert.equal(defaults.positions[1].taxableGain, false);
+  const line: SimulationLine = { id: 'line', name: 'Renommée', sourcePositionId: 'etf',
+    allocation: 50, investmentWeight: 50, growth: 3, income: 1, reinvest: false, tax: 5 };
+  const result = refreshTaxRates([line], defaults);
+  assert.equal(result.updated, 1);
+  assert.equal(result.lines[0].tax, 18.6);
+  assert.equal(result.lines[0].taxableGain, true);
+  assert.equal(result.lines[0].growth, 3);
+  assert.equal(result.lines[0].income, 1);
 });

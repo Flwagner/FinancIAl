@@ -1,56 +1,73 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSimulationDraft, resolveSimulationDraft, simulationFingerprint } from '../src/lib/simulation-storage';
+import { defaultSimulationSettings, parseSimulationDraft, parseSimulationSettings, resolveSimulationDraft, simulationFingerprint } from '../src/lib/simulation-storage';
 import type { Scenario } from '../src/lib/projection';
 
 const scenario = (name = 'Portefeuille'): Scenario => ({
   id: 's', name, capital: 10000, monthly: 100, redirect: 50,
   lines: [{ id: 'line', name: 'Actions', allocation: 100, investmentWeight: 100, growth: 7, income: 0, reinvest: true }],
 });
-test('sans stockage local, un autre appareil charge les scénarios et l’horizon en base', () => {
+const settings = { inflation: 2.5, inflationEnabled: true, taxEnabled: true };
+test('sans stockage local, un autre appareil charge les scénarios, l’horizon et les réglages en base', () => {
   const cloud = [scenario()];
-  const result = resolveSimulationDraft(cloud, null, null, 30);
-  assert.deepEqual(result.workspace, { scenarios: cloud, horizon: 30 });
+  const result = resolveSimulationDraft(cloud, null, null, 30, settings);
+  assert.deepEqual(result.workspace, { scenarios: cloud, horizon: 30, settings });
   assert.equal(result.recovery, null);
 });
 test('migration des simulations locales existantes sans écriture en base', () => {
   const legacy = [scenario()];
   const result = resolveSimulationDraft(null, null, legacy);
-  assert.deepEqual(result.workspace, { scenarios: legacy, horizon: 20 });
+  assert.deepEqual(result.workspace, { scenarios: legacy, horizon: 20, settings: defaultSimulationSettings });
   assert.equal(result.recovery, null);
-  assert.deepEqual(parseSimulationDraft(JSON.stringify({ scenarios: legacy, base: null })), { scenarios: legacy, base: null, horizon: 20 });
+  assert.deepEqual(parseSimulationDraft(JSON.stringify({ scenarios: legacy, base: null })),
+    { scenarios: legacy, base: null, horizon: 20, settings: defaultSimulationSettings });
 });
-test('un brouillon non enregistré et son horizon sont conservés si la base n’a pas changé', () => {
+test('un ancien brouillon sans réglages retombe sur les valeurs par défaut', () => {
+  assert.deepEqual(parseSimulationSettings(undefined), defaultSimulationSettings);
+  const draft = parseSimulationDraft(JSON.stringify({ scenarios: [scenario()], base: null, horizon: 12 }));
+  assert.deepEqual(draft?.settings, defaultSimulationSettings);
+  assert.equal(draft?.horizon, 12);
+});
+test('un brouillon non enregistré, son horizon et ses réglages sont conservés si la base n’a pas changé', () => {
   const cloud = [scenario()];
   const local = [scenario('Mon brouillon')];
-  const draft = { scenarios: local, horizon: 15, base: simulationFingerprint(cloud) };
-  assert.deepEqual(resolveSimulationDraft(cloud, draft, null).workspace, { scenarios: local, horizon: 15 });
+  const draft = { scenarios: local, horizon: 15, settings, base: simulationFingerprint(cloud) };
+  assert.deepEqual(resolveSimulationDraft(cloud, draft, null).workspace, { scenarios: local, horizon: 15, settings });
   assert.deepEqual(parseSimulationDraft(JSON.stringify(draft)), draft);
 });
 test('une sauvegarde plus récente d’un autre appareil prime, sans perdre le brouillon local', () => {
   const old = [scenario('Ancien')], cloud = [scenario('Nouveau sur téléphone')], local = [scenario('Brouillon ordinateur')];
-  const draft = { scenarios: local, horizon: 10, base: simulationFingerprint(old) };
+  const draft = { scenarios: local, horizon: 10, settings, base: simulationFingerprint(old) };
   const result = resolveSimulationDraft(cloud, draft, null, 30);
-  assert.deepEqual(result.workspace, { scenarios: cloud, horizon: 30 });
-  assert.deepEqual(result.recovery, { scenarios: local, horizon: 10 });
+  assert.deepEqual(result.workspace, { scenarios: cloud, horizon: 30, settings: defaultSimulationSettings });
+  assert.deepEqual(result.recovery, { scenarios: local, horizon: 10, settings });
 });
 test('un ancien cache déjà enregistré ne déclenche pas de faux brouillon à restaurer', () => {
   const old = [scenario('Ancien')], cloud = [scenario('Nouveau')];
-  const draft = { scenarios: old, horizon: 20, base: simulationFingerprint(old) };
+  const draft = { scenarios: old, horizon: 20, settings: defaultSimulationSettings, base: simulationFingerprint(old) };
   assert.equal(resolveSimulationDraft(cloud, draft, null).recovery, null);
 });
-test('empreinte stable malgré l’ordre des clés JSONB, sensible aux scénarios et à l’horizon', () => {
+test('empreinte stable malgré l’ordre des clés JSONB, sensible aux scénarios, à l’horizon et aux réglages', () => {
   const value = [scenario()];
   const reordered = JSON.parse(JSON.stringify(value, (_key, v) => v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).reverse()) : v));
   assert.equal(simulationFingerprint(value), simulationFingerprint(reordered));
   assert.notEqual(simulationFingerprint(value, 20), simulationFingerprint(value, 30));
   assert.notEqual(simulationFingerprint(value), simulationFingerprint([scenario('Autre')]));
+  assert.notEqual(simulationFingerprint(value, 20, defaultSimulationSettings),
+    simulationFingerprint(value, 20, { ...defaultSimulationSettings, inflation: 3 }));
+  assert.notEqual(simulationFingerprint(value, 20, defaultSimulationSettings),
+    simulationFingerprint(value, 20, { ...defaultSimulationSettings, taxEnabled: true }));
 });
-test('stockage corrompu, scénarios invalides et horizons impossibles ignorés', () => {
+test('stockage corrompu, scénarios invalides, réglages invalides et horizons impossibles ignorés', () => {
   for (const raw of [null, '', 'bad', 'null', '{}', '{"scenarios":[],"base":null,"horizon":20}',
     JSON.stringify({ scenarios: [scenario()], base: 42, horizon: 20 }),
-    JSON.stringify({ scenarios: [scenario()], base: null, horizon: 31 })]) {
+    JSON.stringify({ scenarios: [scenario()], base: null, horizon: 31 }),
+    JSON.stringify({ scenarios: [scenario()], base: null, horizon: 20, settings: { inflation: -1, inflationEnabled: true, taxEnabled: true } }),
+    JSON.stringify({ scenarios: [scenario()], base: null, horizon: 20, settings: { inflation: 21, inflationEnabled: true, taxEnabled: true } }),
+    JSON.stringify({ scenarios: [scenario()], base: null, horizon: 20, settings: { inflation: 2, inflationEnabled: 'oui', taxEnabled: true } }),
+    JSON.stringify({ scenarios: [scenario()], base: null, horizon: 20, settings: 'oui' })]) {
     assert.equal(parseSimulationDraft(raw), null);
   }
+  assert.equal(parseSimulationSettings({ inflation: NaN, inflationEnabled: true, taxEnabled: true }), null);
 });

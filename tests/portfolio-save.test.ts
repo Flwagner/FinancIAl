@@ -77,3 +77,15 @@ test('empreinte du brouillon : indépendante de l’ordre des clés JSONB, sensi
   assert.notEqual(readingsFingerprint(original), readingsFingerprint(detailed));
   assert.deepEqual(demo.readings, original);
 });
+test('les réglages d’inflation et de fiscalité sont validés puis enregistrés avec les scénarios', () => {
+  const settings = { inflation: 2.5, inflationEnabled: true, taxEnabled: true };
+  const next = { ...structuredClone(demo), simulations, simulationHorizon: 30, simulationSettings: settings };
+  assert.deepEqual(portfolioSaveValues(next, demo, now).data.simulationSettings, settings);
+  for (const invalid of [{ inflation: -1, inflationEnabled: true, taxEnabled: true },
+    { inflation: 21, inflationEnabled: true, taxEnabled: true },
+    { inflation: 2, inflationEnabled: 'oui', taxEnabled: true },
+    { inflation: 2, inflationEnabled: true },
+    'oui']) {
+    assert.throws(() => portfolioSaveValues({ ...next, simulationSettings: invalid as never }), /inflation/i);
+  }
+});
