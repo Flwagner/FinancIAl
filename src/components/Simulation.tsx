@@ -212,7 +212,7 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
         <label className="sim-inflation">Inflation annuelle (%/an)<Numeric label="Inflation annuelle" value={settings.inflation} max={20} disabled={!settings.inflationEnabled} onChange={inflation => commit(scenarios, undefined, { ...settings, inflation })} /></label>
         <label className="sim-check"><input type="checkbox" aria-label="Activer la fiscalité" checked={settings.taxEnabled} onChange={e => commit(scenarios, years, { ...settings, taxEnabled: e.target.checked })} />Fiscalité</label>
       </div>
-      <p className="sim-help"><b>Inflation :</b> les montants sont ramenés en euros d’aujourd’hui, comparables directement à l’objectif. <b>Fiscalité :</b> taux effectif saisi par poche, appliqué aux revenus chaque année et à la plus-value à la sortie (jamais au capital). SCPI : réel ≈ 42–47 % à TMI 30 selon les charges, micro-foncier ≈ 34 % — les frais de gestion sont déjà déduits du rendement distribué.</p>
+      <p className="sim-help"><b>Inflation :</b> les montants sont ramenés en euros d’aujourd’hui, comparables directement à l’objectif.<br /><b>Fiscalité :</b> taux effectif saisi par poche, appliqué aux revenus chaque année et à la plus-value à la sortie (jamais au capital). Sur les SCPI, les frais de gestion sont déjà déduits du rendement distribué.</p>
       <p className="sim-help">L’investissement libre = ton épargne personnelle + la part choisie des revenus non réinvestis sur leur poche. Le reste est consommé et ne compte pas dans le patrimoine projeté. Rediriger tes dividendes n’est pas un nouvel apport personnel.</p>
     </section>
     <section className="panel sim-lines">
