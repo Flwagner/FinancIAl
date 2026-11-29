@@ -208,8 +208,11 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
         <label>Revenus encaissés redirigés (%)<Numeric label="Part des revenus redirigés" value={selected.redirect} max={100} onChange={redirect => update({ redirect })} /></label>
       </div>
       <div className="sim-factors">
-        <label className="sim-check"><input type="checkbox" aria-label="Activer l’inflation" checked={settings.inflationEnabled} onChange={e => commit(scenarios, years, { ...settings, inflationEnabled: e.target.checked })} />Inflation</label>
-        <label className="sim-inflation">Inflation annuelle (%/an)<Numeric label="Inflation annuelle" value={settings.inflation} max={20} disabled={!settings.inflationEnabled} onChange={inflation => commit(scenarios, undefined, { ...settings, inflation })} /></label>
+        <div className="sim-inflation-row">
+          <label className="sim-check"><input type="checkbox" aria-label="Activer l’inflation" checked={settings.inflationEnabled} onChange={e => commit(scenarios, years, { ...settings, inflationEnabled: e.target.checked })} />Inflation</label>
+          <span className="sim-inflation-input"><Numeric label="Inflation annuelle" value={settings.inflation} max={20} disabled={!settings.inflationEnabled} onChange={inflation => commit(scenarios, undefined, { ...settings, inflation })} /></span>
+          <span className="sim-unit">%/an</span>
+        </div>
         <label className="sim-check"><input type="checkbox" aria-label="Activer la fiscalité" checked={settings.taxEnabled} onChange={e => commit(scenarios, years, { ...settings, taxEnabled: e.target.checked })} />Fiscalité</label>
       </div>
       <p className="sim-help"><b>Inflation :</b> les montants sont ramenés en euros d’aujourd’hui, comparables directement à l’objectif.<br /><b>Fiscalité :</b> taux effectif saisi par poche, appliqué aux revenus chaque année et à la plus-value à la sortie (jamais au capital). Sur les SCPI, les frais de gestion sont déjà déduits du rendement distribué.</p>
