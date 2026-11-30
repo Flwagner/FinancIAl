@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, FlaskConical, Plus, Save, Trash2 } from 'lucide-react';
+import { Copy, Download, FlaskConical, Plus, Save, Trash2 } from 'lucide-react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { euro, percent, percent1, type Portfolio } from '@/lib/portfolio';
 import type { MarketData } from '@/lib/market';
@@ -61,7 +61,9 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
   const [base, setBase] = useState(() => simulationFingerprint(data.simulations, data.simulationHorizon, data.simulationSettings));
   const saveLock = useRef(false);
   const defaults = useMemo(() => simulationDefaults(data, market), [data, market]);
+  const portfolioCapital = Math.round(defaults.positions.reduce((total, position) => total + position.amount, 0));
   const key = `financial:simulations:v2:${owner}`;
+  const recoveryKey = `financial:simulation-recovery-dismissed:v1:${owner}`;
   const strategyKey = `financial:simulation-strategy-open:v1:${owner}`;
   const netKey = `financial:simulation-net:v1:${owner}`;
   useEffect(() => {
@@ -91,7 +93,7 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
       const raw = localStorage.getItem(key);
       const legacyRaw = localStorage.getItem(`financial:simulations:v1:${owner}`);
       const resolved = resolveSimulationDraft(cloud, parseSimulationDraft(raw), legacyRaw ? parseScenarios(legacyRaw) : null,
-        data.simulationHorizon, data.simulationSettings);
+        data.simulationHorizon, data.simulationSettings, localStorage.getItem(recoveryKey));
       loaded = resolved.workspace;
       setRecovery(resolved.recovery);
       if (raw && !parseSimulationDraft(raw)) setStorageMessage('Brouillon local illisible. La version en base reste disponible.');
@@ -106,6 +108,15 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
     setReady(true);
     // Chargement à l’ouverture uniquement : une sauvegarde ne doit pas écraser le brouillon.
   }, [key]);
+  function ignoreRecovery() {
+    if (!recovery) return;
+    try {
+      localStorage.setItem(recoveryKey, simulationFingerprint(recovery.scenarios, recovery.horizon, recovery.settings)!);
+    } catch {
+      setStorageMessage('Message masqué pour cette session uniquement : le stockage navigateur est indisponible.');
+    }
+    setRecovery(null);
+  }
   // Brouillon local uniquement ; l’écriture en base est toujours explicite.
   function commit(next: Scenario[], horizon = years, nextSettings = settings) {
     if (saveLock.current) return;
@@ -192,7 +203,7 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
     {saveError && <p className="alert" role="alert">{saveError}</p>}
     {saveMessage && <p className="sim-storage" role="status">{saveMessage}</p>}
     <fieldset disabled={saving} className="sim-editable">
-    {recovery && <div className="notice sim-recovery"><span>Un autre brouillon local est conservé. La version en base a été chargée pour éviter de la remplacer par une ancienne version.</span><button className="sync-market-button" onClick={() => { const draft = recovery; setRecovery(null); commit(draft.scenarios, draft.horizon, draft.settings); }}>Restaurer le brouillon local</button></div>}
+    {recovery && <div className="notice sim-recovery"><span>Un autre brouillon local est conservé. La version en base a été chargée pour éviter de la remplacer par une ancienne version.</span><div className="sim-recovery-actions"><button className="sync-market-button" onClick={() => { const draft = recovery; setRecovery(null); commit(draft.scenarios, draft.horizon, draft.settings); }}>Restaurer le brouillon local</button><button className="sync-market-button" onClick={ignoreRecovery}>Ignorer</button></div></div>}
     <div className="sim-intro"><span className="tag"><FlaskConical size={14} /> LABORATOIRE PATRIMONIAL</span>{currentAge !== null && <p className="sim-age-info">Naissance : {calendarDateLabel(data.birthDate!)} · <b>{currentAge} ans</b> au {calendarDateLabel(startDate)}. Les âges projetés correspondent à chaque échéance à partir d’aujourd’hui.</p>}</div>
     <div className="sim-scenarios" aria-label="Scénarios">
       {scenarios.map((s, i) => <button key={s.id} aria-pressed={s.id === selected.id} onClick={() => setActive(s.id)}><i style={{ background: palette[i] }} />{s.name || 'Sans nom'}</button>)}
@@ -200,10 +211,10 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
     </div>
     <div className="sim-create"><span>Nouveau scénario :</span><button disabled={scenarios.length >= 3} onClick={() => add('current')}>Mon portefeuille</button><button disabled={scenarios.length >= 3 || !data.allocationTarget} onClick={() => add('target')}>Mon allocation cible</button><button disabled={scenarios.length >= 3} onClick={() => add('blank')}>Page blanche</button><small>3 scénarios maximum</small></div>
     <section className="panel sim-settings">
-      <div className="panel-heading"><div><h2>Les règles du jeu</h2></div>{scenarios.length > 1 && <button className="icon-button" aria-label="Supprimer ce scénario" onClick={() => { const next = scenarios.filter(s => s.id !== selected.id); commit(next); setActive(next[0].id); }}><Trash2 size={16} /></button>}</div>
+      <div className="panel-heading"><div><h2>Scénario</h2></div>{scenarios.length > 1 && <button className="icon-button" aria-label="Supprimer ce scénario" onClick={() => { const next = scenarios.filter(s => s.id !== selected.id); commit(next); setActive(next[0].id); }}><Trash2 size={16} /></button>}</div>
       <div className="sim-fields">
         <label>Nom du scénario<input value={selected.name} maxLength={80} onChange={e => update({ name: e.target.value })} /></label>
-        <label>Capital initial (€)<Numeric label="Capital initial" decimals={0} value={selected.capital} onChange={capital => update({ capital })} /></label>
+        <label><span className="sim-capital-label">Capital initial (€)<button type="button" className="sim-import-capital" aria-label="Importer le capital actuel du portefeuille" title={`Importer le total actuel du portefeuille : ${euro(portfolioCapital)}`} onClick={() => update({ capital: portfolioCapital })}><Download size={13} /></button></span><Numeric label="Capital initial" decimals={0} value={selected.capital} onChange={capital => update({ capital })} /></label>
         <label>Épargne personnelle / mois (€)<Numeric label="Épargne personnelle mensuelle" decimals={0} value={selected.monthly} max={1e9} onChange={monthly => update({ monthly })} /></label>
         <label>Revenus encaissés redirigés (%)<Numeric label="Part des revenus redirigés" value={selected.redirect} max={100} onChange={redirect => update({ redirect })} /></label>
       </div>
@@ -215,13 +226,13 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
         </div>
         <label className="sim-check"><input type="checkbox" aria-label="Activer la fiscalité" checked={settings.taxEnabled} onChange={e => commit(scenarios, years, { ...settings, taxEnabled: e.target.checked })} />Fiscalité</label>
       </div>
-      <p className="sim-help"><b>Inflation :</b> les montants sont ramenés en euros d’aujourd’hui, comparables directement à l’objectif.<br /><b>Fiscalité :</b> taux effectif saisi par poche, appliqué aux revenus chaque année et à la plus-value à la sortie (jamais au capital). Sur les SCPI, les frais de gestion sont déjà déduits du rendement distribué.</p>
+      <p className="sim-help"><b>Inflation :</b> les montants sont ramenés en euros d’aujourd’hui, comparables directement à l’objectif.<br /><b>Fiscalité :</b> sur les gains futurs uniquement. Taux effectif saisi par poche, appliqué aux revenus et à la plus-value future à la sortie (jamais au capital initial). Les plus-values latentes déjà présentes aujourd’hui ne sont pas prises en compte. Sur les SCPI, les frais de gestion sont déjà déduits du rendement distribué.</p>
       <p className="sim-help">L’investissement libre = ton épargne personnelle + la part choisie des revenus non réinvestis sur leur poche. Le reste est consommé et ne compte pas dans le patrimoine projeté. Rediriger tes dividendes n’est pas un nouvel apport personnel.</p>
     </section>
     <section className="panel sim-lines">
-      <button type="button" className="sim-strategy-toggle" aria-expanded={strategyOpen} aria-controls="sim-strategy-content" onClick={toggleStrategy}><span>À chaque poche, sa stratégie</span></button>
+      <button type="button" className="sim-strategy-toggle" aria-expanded={strategyOpen} aria-controls="sim-strategy-content" onClick={toggleStrategy}><span>Détail par poche</span></button>
       <div id="sim-strategy-content" hidden={!strategyOpen}>
-      <div className="panel-heading"><div className="sim-line-actions"><button className="sync-market-button" disabled={market.loading} title="Remplace uniquement les taux des lignes reconnues, sans changer les allocations ni les choix de réinvestissement" onClick={() => { const result = refreshSimulationRates(selected.lines, defaults); update({ lines: result.lines }); setRatesMessage(`${result.updated} placement(s) actualisé(s). Les placements non reconnus sont conservés.`); }}>Reprendre les taux du portefeuille</button><button className="sync-market-button" disabled={market.loading} title="Remplit la fiscalité de chaque ligne selon son enveloppe : Livret A 0 %, PEA/PEE 18,6 %, assurance vie 26,1 %, CTO 31,4 %, SCPI 25 %, Bricks 31,4 %" onClick={() => { const result = refreshTaxRates(selected.lines, defaults); update({ lines: result.lines }); setTaxMessage(`${result.updated} placement(s) actualisé(s). Les taux non reconnus sont conservés.`); }}>Fiscalité par enveloppe</button><button className="sync-market-button" disabled={selected.lines.length >= 100} onClick={() => update({ lines: [...selected.lines, { id: uid(), name: 'Nouvelle poche', allocation: 0, investmentWeight: 0, growth: 0, income: 0, reinvest: true }] })}><Plus size={14} />Ajouter une ligne</button></div></div>
+      <div className="panel-heading"><div className="sim-line-actions"><button className="sync-market-button" disabled={market.loading} title="Remplace uniquement les taux des lignes reconnues, sans changer les allocations ni les choix de réinvestissement" onClick={() => { const result = refreshSimulationRates(selected.lines, defaults); update({ lines: result.lines }); setRatesMessage(`${result.updated} placement(s) actualisé(s). Les placements non reconnus sont conservés.`); }}>Reprendre les taux du portefeuille</button><button className="sync-market-button" disabled={market.loading} title="Remplit la fiscalité de chaque ligne selon son enveloppe : Livret A 0 %, PEA/PEE 18,6 %, assurance vie 24,7 % (plus de 8 ans, fraction éligible à 7,5 %, hors abattement), CTO 31,4 %, SCPI 25 %, Bricks 31,4 %" onClick={() => { const result = refreshTaxRates(selected.lines, defaults); update({ lines: result.lines }); setTaxMessage(`${result.updated} placement(s) actualisé(s). Les taux non reconnus sont conservés.`); }}>Fiscalité par enveloppe</button><button className="sync-market-button" disabled={selected.lines.length >= 100} onClick={() => update({ lines: [...selected.lines, { id: uid(), name: 'Nouvelle poche', allocation: 0, investmentWeight: 0, growth: 0, income: 0, reinvest: true }] })}><Plus size={14} />Ajouter une ligne</button></div></div>
       {ratesMessage && <p className="sim-help" role="status">{ratesMessage}</p>}
       {taxMessage && <p className="sim-help" role="status">{taxMessage}</p>}
       {defaults.warnings.length > 0 && <p className="sim-help estimate-note">{defaults.warnings.join(' ')}</p>}
@@ -243,16 +254,17 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
       </div>
     </section>
     {errors.length > 0 && <div className="alert" role="alert"><ul>{errors.map(e => <li key={e}>{e}</li>)}</ul></div>}
-    <div className="sim-result-heading"><h2>Le temps fait son œuvre</h2>{settings.taxEnabled && <div className="stock-tabs sim-net-tabs" role="group" aria-label="Affichage brut ou net d’impôt de sortie"><button aria-pressed={!displayNet} onClick={() => toggleNet(false)}>Brut</button><button aria-pressed={displayNet} onClick={() => toggleNet(true)}>Net d’impôt</button></div>}<div className="stock-tabs">{[5, 10, 15, 20, 30].map(n => <button key={n} aria-label={horizonLabel(n)} aria-pressed={years === n} onClick={() => commit(scenarios, n)}>{n} ans{currentAge !== null && <small>À {ageAt(n)} ans</small>}</button>)}</div></div>
+    <div className="sim-result-heading"><h2>Le temps fait son œuvre</h2>{settings.taxEnabled && <div className="stock-tabs sim-net-tabs" role="group" aria-label="Affichage avant ou après impôt de sortie"><button aria-pressed={!displayNet} onClick={() => toggleNet(false)}>Avant impôt de sortie</button><button aria-pressed={displayNet} onClick={() => toggleNet(true)}>Net d’impôt de sortie</button></div>}<div className="stock-tabs">{[5, 10, 15, 20, 30].map(n => <button key={n} aria-label={horizonLabel(n)} aria-pressed={years === n} onClick={() => commit(scenarios, n)}>{n} ans{currentAge !== null && <small>À {ageAt(n)} ans</small>}</button>)}</div></div>
+    {settings.taxEnabled && <p className="sim-help">Les deux affichages tiennent déjà compte des impôts sur les revenus, y compris réinvestis. Seul l’impôt hypothétique de sortie est déduit en mode net. Fiscalité sur les gains futurs uniquement.</p>}
     {end && <div className="sim-summary"><div className="metrics sim-metrics">
       <section className="metric featured"><div className="metric-label">Patrimoine dans {years} ans{ageSuffix(years)}{settings.inflationEnabled ? ' · euros d’aujourd’hui' : ''}</div><strong>{euro(shown(end))}</strong>{settings.inflationEnabled && nominalEnd && <div className="metric-note">Nominal : {euro(showNet ? nominalEnd.netTotal : nominalEnd.total)}</div>}<div className="metric-note">Apports personnels : {euro(end.contributions)}</div>{settings.taxEnabled && (showNet
-        ? <div className="metric-note">Brut : {euro(end.total)} · impôt de sortie : {euro(end.exitTax)}{end.total ? ` (−${percent1(end.exitTax / end.total * 100)})` : ''}</div>
+        ? <div className="metric-note">Avant impôt de sortie : {euro(end.total)} · impôt de sortie : {euro(end.exitTax)}{end.total ? ` (−${percent1(end.exitTax / end.total * 100)})` : ''}</div>
         : <div className="metric-note">Impôt de sortie si tu vendais en {years} ans : {euro(end.exitTax)}</div>)}<div className="metric-note">Placements uniquement · revenus consommés exclus</div></section>
       <section className="metric"><div className="metric-label">Gains cumulés</div><strong className={shown(end) - end.contributions >= 0 ? 'lime' : 'negative'}>{euro(shown(end) - end.contributions)}</strong><div className="metric-note">Hors apports personnels : {euro(end.contributions - Math.round(selected.capital))} d’épargne sur {years} ans</div>{settings.taxEnabled && (showNet
         ? <><div className="metric-note">Impôts sur {years} ans : {euro(end.taxes + end.exitTax)}</div><div className="metric-note">Dont {euro(end.taxes)} sur les revenus et {euro(end.exitTax)} à la sortie</div></>
         : <div className="metric-note">Dont impôt sur les revenus : {euro(end.taxes)}</div>)}</section>
     </div><section className="panel sim-final-allocation"><h2>Répartition des placements dans {years} ans{ageSuffix(years)}</h2><p className="sim-help">Sans rééquilibrage automatique, les poids évoluent. Revenus consommés exclus.{showNet ? ' Montants nets d’impôt de sortie.' : ''}</p><Distribution data={groups.map(l => ({ name: l.name, value: end ? shownBalances(end)[groups.indexOf(l)] ?? 0 : 0 })).filter(l => l.value > 0)} centerLabel="PLACEMENTS" percentageDecimals={2} /></section></div>}
-    <section className="panel sim-chart"><div className="panel-heading"><div><h2>Des trajectoires à comparer</h2><p>Patrimoine total · {showNet ? 'net d’impôt de sortie' : 'euros bruts'} · {settings.inflationEnabled ? 'euros d’aujourd’hui' : 'euros courants'} · les scénarios invalides sont masqués</p>{currentAge !== null && <p>Ton âge en haut · durée de projection en bas</p>}</div><span className="tag">{years} ANS{ageSuffix(years)}{settings.inflationEnabled ? ' · EUROS D’AUJOURD’HUI' : ''}</span></div>
+    <section className="panel sim-chart"><div className="panel-heading"><div><h2>Des trajectoires à comparer</h2><p>Patrimoine total · {settings.taxEnabled ? showNet ? 'net d’impôt de sortie' : 'avant impôt de sortie' : 'sans fiscalité'} · {settings.inflationEnabled ? 'euros d’aujourd’hui' : 'euros courants'} · les scénarios invalides sont masqués</p>{currentAge !== null && <p>Ton âge en haut · durée de projection en bas</p>}</div><span className="tag">{years} ANS{ageSuffix(years)}{settings.inflationEnabled ? ' · EUROS D’AUJOURD’HUI' : ''}</span></div>
       <div className="sim-chart-canvas"><ResponsiveContainer width="100%" height="100%"><LineChart data={chart} margin={{ top: 15, right: 20, left: 10, bottom: 5 }}>
         <CartesianGrid stroke="#2b322c" strokeDasharray="3 5" vertical={false} /><XAxis dataKey="year" tickFormatter={v => `${v} ${v === 1 ? 'an' : 'ans'}`} minTickGap={25} stroke="#8b968d" fontSize={11} /><YAxis width={80} domain={yAxis.domain} ticks={yAxis.ticks} interval={0} tickFormatter={projectionAxisLabel} stroke="#8b968d" fontSize={11} />
         {currentAge !== null && <XAxis xAxisId="age" dataKey="year" orientation="top" tickFormatter={v => `${ageAt(Number(v))} ans`} minTickGap={25} stroke="#b4ee70" fontSize={11} />}
@@ -260,10 +272,10 @@ export default function Simulation({ data, market, owner, onSave, actions }: { d
         {scenarios.map((s, i) => projections[i] && <Line key={s.id} type="monotone" dataKey={s.id} name={s.name} stroke={palette[i]} strokeWidth={3} dot={false} isAnimationActive={false} />)}
       </LineChart></ResponsiveContainer></div>
       {points && <p className="sim-goal">Objectif de capital : <b>{euro(data.goals.capital)}</b>{settings.inflationEnabled ? ' en euros d’aujourd’hui' : ''} — {reached ? reached.year === 0 ? `déjà atteint au départ${ageSuffix(0)}.` : `atteint vers l’année ${reached.year}${ageSuffix(reached.year)}.` : `non atteint sur ${years} ans.`}</p>}
-      {end && <p className="sim-help">Revenus encaissés cumulés : <b>{euro(end.distributions)}</b>{settings.taxEnabled ? <> dont <b>{euro(end.taxes)}</b> d’impôt sur les revenus, soit <b>{euro(end.distributions - end.taxes)}</b> nets</> : null}, dont <b>{euro(end.redirected)}</b> redirigés vers l’investissement libre et <b>{euro(end.consumed)}</b> consommés, hors patrimoine. Les revenus réinvestis sur leur propre ligne sont déjà inclus dans les placements.</p>}
+      {end && <p className="sim-help">Revenus encaissés cumulés : <b>{euro(end.distributions)}</b>{settings.taxEnabled ? <> dont <b>{euro(end.distributedTaxes)}</b> d’impôt sur ces revenus, soit <b>{euro(end.distributions - end.distributedTaxes)}</b> nets</> : null}, dont <b>{euro(end.redirected)}</b> redirigés vers l’investissement libre et <b>{euro(end.consumed)}</b> consommés, hors patrimoine. Les revenus réinvestis sur leur propre ligne sont déjà inclus dans les placements.{settings.taxEnabled && <> Impôts sur l’ensemble des revenus : <b>{euro(end.taxes)}</b>, dont <b>{euro(end.taxes - end.distributedTaxes)}</b> déduits avant réinvestissement sur leur propre ligne.</>}</p>}
     </section>
     {storageMessage && <p className="sim-storage" role="status">{storageMessage}</p>}
-    <p className="stock-disclaimer">Projections théoriques à taux constants, non garanties. Calcul mensuel par poche, avec les taux affichés : évolution du capital à taux annuel effectif, revenus annuels divisés par 12 sur le capital de début de mois, réinvestissements et versements en fin de mois. Achats fractionnés supposés possibles, sans frais, délais de jouissance, fiscalité détaillée ni inflation hors du mode choisi. La fiscalité est un taux effectif saisi par poche : revenus taxés chaque année, plus-value taxée à la sortie sur le prix de revient ; l’impôt de sortie affiché est hypothétique et n’est jamais prélevé du capital. En mode inflation, les montants sont ramenés en euros d’aujourd’hui. Tous les revenus non réinvestis sont consommés ou imposés et exclus du patrimoine.</p>
+    <p className="stock-disclaimer">Projections théoriques à taux constants, non garanties. Calcul mensuel par poche, avec les taux affichés : évolution du capital à taux annuel effectif, revenus annuels divisés par 12 sur le capital de début de mois, réinvestissements et versements en fin de mois. Achats fractionnés supposés possibles, sans frais, délais de jouissance, fiscalité détaillée ni inflation hors du mode choisi. Fiscalité sur les gains futurs uniquement : le prix de revient initial est supposé égal à la valeur actuelle ; les plus-values latentes déjà présentes aujourd’hui sont exclues. La fiscalité est un taux effectif saisi par poche : revenus imposés au fil de leur versement, même réinvestis, plus-value future taxée à la sortie sur le prix de revient ; l’impôt de sortie affiché est hypothétique et n’est jamais prélevé du capital. « Avant impôt de sortie » inclut déjà la fiscalité sur les revenus lorsque celle-ci est activée. En mode inflation, les montants sont ramenés en euros d’aujourd’hui. Tous les revenus non réinvestis sont consommés ou imposés et exclus du patrimoine.</p>
     </fieldset>
   </div>;
 }

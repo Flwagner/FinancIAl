@@ -74,7 +74,7 @@ test('barème fiscal par enveloppe et reprise explicite sans toucher aux rendeme
   assert.equal(defaultTaxRate('Actions', 'PEE'), 18.6);
   assert.equal(defaultTaxRate('Actions', 'CTO'), 31.4);
   assert.equal(defaultTaxRate('Or', 'CTO'), 31.4);
-  assert.equal(defaultTaxRate('Assurance vie (fonds €)', 'Assurance vie'), 26.1);
+  assert.equal(defaultTaxRate('Assurance vie (fonds €)', 'Assurance vie'), 24.7);
   const data = portfolio([position({ rate: 8 }), position({ id: 'scpi', name: 'SCPI', category: 'SCPI', envelope: 'Direct', rate: 6 })]);
   const defaults = simulationDefaults(data, emptyMarket);
   assert.equal(defaults.positions[0].tax, 18.6);
@@ -89,4 +89,18 @@ test('barème fiscal par enveloppe et reprise explicite sans toucher aux rendeme
   assert.equal(result.lines[0].taxableGain, true);
   assert.equal(result.lines[0].growth, 3);
   assert.equal(result.lines[0].income, 1);
+});
+
+test('assurance-vie : 24,7 % proposés et appliqués uniquement sur reprise explicite', () => {
+  const defaults = simulationDefaults(portfolio([
+    position({ envelope: 'Assurance vie', amount: 1000 }),
+  ]), emptyMarket);
+  assert.equal(defaults.positions[0].tax, 24.7);
+  assert.equal(defaults.categories[0].tax, 24.7);
+  const line: SimulationLine = { id: 'line', name: 'AV', sourcePositionId: 'etf',
+    allocation: 100, investmentWeight: 100, growth: 4, income: 0, reinvest: true, tax: 26.1 };
+  const before = structuredClone(line);
+  assert.equal(refreshSimulationRates([line], defaults).lines[0].tax, 26.1);
+  assert.equal(refreshTaxRates([line], defaults).lines[0].tax, 24.7);
+  assert.deepEqual(line, before);
 });

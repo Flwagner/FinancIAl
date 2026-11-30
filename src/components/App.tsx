@@ -4,17 +4,28 @@ import { LayoutDashboard, ChartNoAxesCombined, House, SlidersHorizontal, ArrowUp
 import { emptyPortfolio, loadPortfolio, savePortfolio, supabase } from '@/lib/supabase';
 import type { Portfolio } from '@/lib/portfolio';
 import { errorMessage } from '@/lib/errors';
+import { hashForTab, tabFromHash, type AppTab } from '@/lib/navigation';
 import MarketPanel from './MarketPanel';
 export default function App() {
   const [data, setData] = useState<Portfolio | null>(null);
   const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
-  const [tab, setTab] = useState<'dashboard' | 'editor' | 'stocks' | 'scpi' | 'simulation'>('dashboard');
+  const [tab, setActiveTab] = useState<AppTab>('dashboard');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [user, setUser] = useState<string | null>(null);
   const [login, setLogin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  useEffect(() => {
+    const syncTab = () => setActiveTab(tabFromHash(window.location.hash));
+    syncTab();
+    window.addEventListener('hashchange', syncTab);
+    return () => window.removeEventListener('hashchange', syncTab);
+  }, []);
+  function setTab(next: AppTab) {
+    setActiveTab(next);
+    window.location.hash = hashForTab(next);
+  }
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
     let active = true;

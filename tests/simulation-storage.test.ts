@@ -47,6 +47,39 @@ test('un ancien cache déjà enregistré ne déclenche pas de faux brouillon à 
   const draft = { scenarios: old, horizon: 20, settings: defaultSimulationSettings, base: simulationFingerprint(old) };
   assert.equal(resolveSimulationDraft(cloud, draft, null).recovery, null);
 });
+test('ignorer une récupération masque le même brouillon après rechargement sans modifier les scénarios', () => {
+  const cloud = [scenario('En base')];
+  const draft = { scenarios: [scenario('Brouillon')], horizon: 10, settings, base: simulationFingerprint([scenario('Ancien')]) };
+  const before = structuredClone({ cloud, draft });
+  const dismissed = simulationFingerprint(draft.scenarios, draft.horizon, draft.settings);
+  for (let reload = 0; reload < 2; reload++) {
+    const result = resolveSimulationDraft(cloud, draft, null, 30, defaultSimulationSettings, dismissed);
+    assert.equal(result.recovery, null);
+    assert.deepEqual(result.workspace, { scenarios: cloud, horizon: 30, settings: defaultSimulationSettings });
+  }
+  assert.deepEqual({ cloud, draft }, before);
+  assert.ok(resolveSimulationDraft(cloud, draft, null).recovery, 'le brouillon conservé reste récupérable sans le marqueur');
+});
+test('ignorer un brouillon ne masque pas les autres conflits ni les modifications de son horizon ou de ses réglages', () => {
+  const cloud = [scenario('En base')];
+  const draft = { scenarios: [scenario('Brouillon')], horizon: 10, settings, base: null };
+  const dismissed = simulationFingerprint(draft.scenarios, draft.horizon, draft.settings);
+  for (const next of [
+    { ...draft, scenarios: [scenario('Autre brouillon')] },
+    { ...draft, horizon: 15 },
+    { ...draft, settings: { ...settings, inflation: 3 } },
+  ]) {
+    assert.deepEqual(resolveSimulationDraft(cloud, next, null, 20, defaultSimulationSettings, dismissed).recovery,
+      { scenarios: next.scenarios, horizon: next.horizon, settings: next.settings });
+  }
+  assert.ok(resolveSimulationDraft(cloud, draft, null, 20, defaultSimulationSettings, 'invalide').recovery);
+});
+test('un ancien brouillon ignoré ne bloque pas le chargement local en absence de version en base', () => {
+  const draft = { scenarios: [scenario()], horizon: 10, settings, base: null };
+  const dismissed = simulationFingerprint(draft.scenarios, draft.horizon, draft.settings);
+  assert.deepEqual(resolveSimulationDraft(null, draft, null, 20, defaultSimulationSettings, dismissed).workspace,
+    { scenarios: draft.scenarios, horizon: 10, settings });
+});
 test('empreinte stable malgré l’ordre des clés JSONB, sensible aux scénarios, à l’horizon et aux réglages', () => {
   const value = [scenario()];
   const reordered = JSON.parse(JSON.stringify(value, (_key, v) => v && typeof v === 'object' && !Array.isArray(v)

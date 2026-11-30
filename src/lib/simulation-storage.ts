@@ -37,7 +37,7 @@ export function parseSimulationDraft(raw: string | null): SimulationDraft | null
   } catch { return null; }
 }
 export function resolveSimulationDraft(cloud: Scenario[] | null, draft: SimulationDraft | null, legacy: Scenario[] | null,
-  cloudHorizon = 20, cloudSettings: SimulationSettings = defaultSimulationSettings) {
+  cloudHorizon = 20, cloudSettings: SimulationSettings = defaultSimulationSettings, dismissedRecovery: string | null = null) {
   const local: SimulationWorkspace | null = draft
     ? { scenarios: draft.scenarios, horizon: draft.horizon, settings: draft.settings }
     : legacy ? { scenarios: legacy, horizon: 20, settings: defaultSimulationSettings } : null;
@@ -46,7 +46,8 @@ export function resolveSimulationDraft(cloud: Scenario[] | null, draft: Simulati
   if (draft && draft.base === fingerprint) return { workspace: local, recovery: null };
   const pending = local && (!draft
     || simulationFingerprint(draft.scenarios, draft.horizon, draft.settings) !== draft.base);
+  const localFingerprint = local && simulationFingerprint(local.scenarios, local.horizon, local.settings);
   // Une version d’un autre appareil prime sur un ancien brouillon, sans le jeter.
   return { workspace: { scenarios: cloud, horizon: cloudHorizon, settings: cloudSettings },
-    recovery: pending && simulationFingerprint(local!.scenarios, local!.horizon, local!.settings) !== fingerprint ? local : null };
+    recovery: pending && localFingerprint !== fingerprint && localFingerprint !== dismissedRecovery ? local : null };
 }

@@ -2,6 +2,11 @@
 .sim-lines .table-scroll{max-height:none;overflow-x:auto;border-bottom:1px solid var(--line)}.sim-lines thead th{position:sticky;top:0;z-index:1;background:#20291d}.simulation .sim-check{flex-direction:row;margin:0}.sim-scenarios button{overflow-wrap:anywhere;max-width:100%}.sim-line-actions{display:flex;gap:8px;flex-wrap:wrap}.sim-default-rates-note{margin:0 0 14px}.sim-result-heading .stock-tabs button small{display:block;margin-top:5px;font-size:10px;color:var(--muted)}.sim-result-heading .stock-tabs button[aria-pressed=true] small,.sim-age-info b{color:var(--lime)}.sim-intro .sim-age-info{font-size:11px}.sim-chart .tag{white-space:nowrap}.sim-chart-canvas{overflow:hidden}.sim-chart .recharts-tooltip-wrapper{max-width:min(360px,calc(100vw - 80px));white-space:normal!important}
 .sim-editable{border:0;padding:0;margin:0;min-width:0}.sim-save-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap}.sim-save-toolbar>span{color:var(--muted);font-size:11px}.sim-save-toolbar .button{padding:10px 16px}.simulation-heading-slot button:disabled{cursor:not-allowed}.sim-recovery{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px}
 .sim-final-allocation .distribution{margin-top:18px}
+.sim-recovery-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sim-capital-label{display:flex;align-items:center;gap:6px;height:1lh}
+.sim-import-capital{display:inline-flex;align-items:center;justify-content:center;padding:2px;border:0;background:transparent;color:var(--lime);border-radius:4px;cursor:pointer}
+.sim-import-capital:hover{background:#293421}
+.sim-import-capital:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .sim-strategy-toggle{display:flex;align-items:center;gap:10px;width:100%;border:0;padding:0;background:none;color:var(--text);text-align:left}
 .sim-strategy-toggle>span:first-child{font-family:'Manrope',sans-serif;font-size:16px;font-weight:650;letter-spacing:-.35px}
 .sim-strategy-toggle::before{content:'›';font-family:'Manrope',sans-serif;font-weight:600;font-size:22px;color:var(--lime);line-height:1;transition:transform .15s}

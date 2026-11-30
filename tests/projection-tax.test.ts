@@ -33,14 +33,66 @@ test('la redirection s’applique au revenu net d’impôt', () => {
   near(end.redirected + end.consumed + end.taxes, end.distributions);
 });
 
+test('réinvestissement local et redirection totale ont les mêmes soldes et impôts', () => {
+  const s = base({ monthly: 125, redirect: 100 });
+  Object.assign(s.lines[0], { income: 6, growth: 3, tax: 40 });
+  const local = projectScenario(s, 20);
+  const redirected = projectScenario({ ...s, lines: [{ ...s.lines[0], reinvest: false }] }, 20);
+  for (let year = 0; year <= 20; year++) {
+    near(local[year].total, redirected[year].total);
+    near(local[year].taxes, redirected[year].taxes);
+    near(local[year].exitTax, redirected[year].exitTax);
+    near(local[year].distributedTaxes, 0);
+    near(redirected[year].distributedTaxes, redirected[year].taxes);
+    near(local[year].consumed, 0);
+    near(redirected[year].consumed, 0);
+  }
+});
+
+test('revenus mixtes : total fiscal complet sans déduire deux fois l’impôt de la consommation', () => {
+  const s = base({ monthly: 100, redirect: 25, lines: [
+    { id: 'r', name: 'Réinvestis', allocation: 50, investmentWeight: 100, growth: 0, income: 6, reinvest: true, tax: 40 },
+    { id: 'd', name: 'Distribués', allocation: 50, investmentWeight: 0, growth: 0, income: 8, reinvest: false, tax: 25 },
+  ] });
+  const end = projectScenario(s, 1)[1];
+  const netMonthlyRate = .06 * .6 / 12;
+  const additions = 100 + 5000 * .08 * .75 / 12 * .25;
+  const expectedReinvestedBalance = 5000 * (1 + netMonthlyRate) ** 12
+    + additions * ((1 + netMonthlyRate) ** 12 - 1) / netMonthlyRate;
+  const reinvestedIncome = expectedReinvestedBalance - 5000 - additions * 12;
+  near(end.balances[0], expectedReinvestedBalance);
+  near(end.distributions, 400);
+  near(end.distributedTaxes, 100);
+  near(end.taxes, 100 + reinvestedIncome * .4 / .6);
+  near(end.redirected, 75);
+  near(end.consumed, 225);
+  near(end.distributions, end.distributedTaxes + end.redirected + end.consumed);
+  near(end.netTotal, end.total, 'revenus déjà imposés, pas de plus-value');
+});
+
+test('un impôt de 100 % sur les revenus réinvestis est compté sans toucher au capital', () => {
+  const s = base();
+  Object.assign(s.lines[0], { income: 6, tax: 100 });
+  const end = projectScenario(s, 1)[1];
+  near(end.taxes, 600);
+  near(end.distributedTaxes, 0);
+  near(end.distributions, 0);
+  near(end.total, s.capital);
+  near(end.consumed, 0);
+  near(end.exitTax, 0);
+});
+
 test('revenus réinvestis nets de fiscalité, puis prix de revient mis à jour', () => {
   const s = base(); s.lines[0].income = 6; s.lines[0].reinvest = true; s.lines[0].tax = 40;
   const end = projectScenario(s, 1)[1];
   const monthly = .036 / 12;
   near(end.total, 10000 * (1 + monthly) ** 12);
-  // L’impôt est prélevé sur le revenu avant réinvestissement : pas de distribution
-  // au sens « revenus encaissés », mais un rendement net plus faible.
-  near(end.taxes, 0);
+  // L’impôt est compté même sans revenu encaissé hors de la poche.
+  near(end.taxes, (end.total - s.capital) * .4 / .6);
+  near(end.distributedTaxes, 0);
+  near(end.distributions, 0);
+  near(end.consumed, 0);
+  near(end.redirected, 0);
   assert.ok(end.total < 10000 * 1.005 ** 12, 'la fiscalité réduit bien le rendement réinvesti');
   near(end.exitTax, 0, 'les revenus déjà imposés ne sont pas retaxés à la sortie');
 });

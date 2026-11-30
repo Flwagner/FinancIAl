@@ -71,3 +71,34 @@ test('une inflation hors bornes est refusée', () => {
     assert.throws(() => projectScenario(base(), 20, { inflation }), /Inflation/);
   }
 });
+
+test('inflation, versements et revenus mixtes : actualisation de tous les impôts au mois du paiement', () => {
+  const s: Scenario = { id: 's', name: 'Mixte', capital: 10000, monthly: 150, redirect: 40, lines: [
+    { id: 'r', name: 'Réinvestis', allocation: 60, investmentWeight: 100, growth: 4, income: 6, reinvest: true, tax: 30 },
+    { id: 'd', name: 'Distribués', allocation: 40, investmentWeight: 0, growth: 0, income: 5, reinvest: false, tax: 20 },
+  ] };
+  const inflation = 2.5, years = 5;
+  const nominal = projectScenario(s, years)[years];
+  const real = projectScenario(s, years, { inflation })[years];
+  const equivalentGrowth = ((1.04 ** (1 / 12) + .06 * .7 / 12) ** 12 - 1) * 100;
+  const monthlyAddition = 150 + 4000 * .05 * .8 / 12 * .4;
+  let expectedTaxes = 0, expectedDistributedTaxes = 0;
+  for (let month = 1; month <= years * 12; month++) {
+    // Solde de début de mois obtenu par une projection sans revenus ni fiscalité :
+    // le taux équivalent capitalise le revenu net et les apports incluent la redirection.
+    const rate = (1 + equivalentGrowth / 100) ** (1 / 12);
+    const balance = 6000 * rate ** (month - 1)
+      + monthlyAddition * (rate ** (month - 1) - 1) / (rate - 1);
+    const d = (1 + inflation / 100) ** (month / 12);
+    const distributedTax = 4000 * .05 / 12 * .2;
+    expectedDistributedTaxes += distributedTax / d;
+    expectedTaxes += (balance * .06 / 12 * .3 + distributedTax) / d;
+  }
+  near(real.taxes, expectedTaxes);
+  near(real.distributedTaxes, expectedDistributedTaxes);
+  near(real.distributions, real.distributedTaxes + real.redirected + real.consumed);
+  assert.ok(real.taxes > real.distributedTaxes);
+  near(real.total, nominal.total / 1.025 ** years);
+  near(real.exitTax, nominal.exitTax / 1.025 ** years);
+  near(real.netTotal, real.total - real.exitTax);
+});

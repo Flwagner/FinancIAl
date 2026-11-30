@@ -17,9 +17,9 @@ export type ProjectionPoint = {
   year: number; invested: number; consumed: number; total: number; contributions: number;
   gains: number; annualIncome: number; distributions: number; redirected: number;
   balances: number[];
-  // Impôt cumulé sur les revenus, impôt de sortie si vente à cette date, et
-  // valorisation nette correspondante.
-  taxes: number; exitTax: number; netTotal: number; netBalances: number[];
+  // Impôt cumulé sur tous les revenus (taxes), dont ceux encaissés hors de leur
+  // poche (distributedTaxes), impôt de sortie et valorisation nette correspondante.
+  taxes: number; distributedTaxes: number; exitTax: number; netTotal: number; netBalances: number[];
 };
 export type ProjectionOptions = { inflation?: number };
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
@@ -46,7 +46,7 @@ export function scenarioErrors(s: Scenario): string[] {
   if (Math.abs(sum(s.lines.map(l => l.investmentWeight)) - 100) > .011) errors.push('La répartition des investissements libres doit totaliser 100 %.');
   return errors;
 }
-// Pas de prélèvement fiscal, d’inflation, de frais ni de rééquilibrage.
+// Pas de frais ni de rééquilibrage.
 // Revenus versés sur le capital de début de mois ; apports en fin de mois.
 // La valeur et les revenus sont deux hypothèses distinctes : un ETF capitalisant
 // utilise un rendement global dans growth, avec income = 0.
@@ -70,9 +70,9 @@ export function projectScenario(s: Scenario, years = 20, options: ProjectionOpti
   const gainRate = (l: SimulationLine) => l.taxableGain === false ? 0 : rate(l);
   let balances = s.lines.map(l => capital * l.allocation / allocationTotal);
   let basis = [...balances];
-  let contributions = capital, distributions = 0, redirected = 0, taxes = 0;
+  let contributions = capital, distributions = 0, redirected = 0, taxes = 0, distributedTaxes = 0;
   // Flux cumulés en euros constants : accumulés mois par mois pour rester exacts.
-  let realContributions = capital, realDistributions = 0, realRedirected = 0, realConsumed = 0, realTaxes = 0;
+  let realContributions = capital, realDistributions = 0, realRedirected = 0, realConsumed = 0, realTaxes = 0, realDistributedTaxes = 0;
   const points: ProjectionPoint[] = [];
   const deflator = (month: number) => Math.pow(1 + inflation / 100, month / 12);
   const point = (year: number) => {
@@ -83,7 +83,7 @@ export function projectScenario(s: Scenario, years = 20, options: ProjectionOpti
       balance - Math.max(0, balance - basis[i]) * gainRate(s.lines[i]) / 100);
     const netTotal = invested - exitTax;
     const annualIncome = sum(balances.map((balance, i) => balance * s.lines[i].income / 100));
-    const consumed = distributions - redirected - taxes;
+    const consumed = distributions - redirected - distributedTaxes;
     const d = deflator(year * 12);
     points.push({
       year,
@@ -97,6 +97,7 @@ export function projectScenario(s: Scenario, years = 20, options: ProjectionOpti
       redirected: inflation ? realRedirected : redirected,
       balances: balances.map(balance => balance / d),
       taxes: inflation ? realTaxes : taxes,
+      distributedTaxes: inflation ? realDistributedTaxes : distributedTaxes,
       exitTax: exitTax / d,
       netTotal: netTotal / d,
       netBalances: netBalances.map(balance => balance / d),
@@ -105,11 +106,12 @@ export function projectScenario(s: Scenario, years = 20, options: ProjectionOpti
   point(0);
   for (let month = 1; month <= years * 12; month++) {
     const d = deflator(month);
-    let grossPaid = 0, netPaid = 0, paidTax = 0;
+    let grossPaid = 0, netPaid = 0, paidTax = 0, incomeTaxes = 0;
     balances = balances.map((balance, i) => {
       const l = s.lines[i];
       const income = balance * l.income / 1200;
       const incomeTax = Math.max(0, income) * rate(l) / 100;
+      incomeTaxes += incomeTax;
       const netIncome = income - incomeTax;
       const growth = Math.pow(1 + l.growth / 100, 1 / 12);
       if (!l.reinvest) { grossPaid += income; netPaid += netIncome; paidTax += incomeTax; }
@@ -120,10 +122,13 @@ export function projectScenario(s: Scenario, years = 20, options: ProjectionOpti
     });
     const reinjected = netPaid * (redirect / 100);
     distributions += grossPaid;
-    taxes += paidTax;
+    // Tous les impôts sont comptés, y compris ceux déduits avant réinvestissement.
+    taxes += incomeTaxes;
+    distributedTaxes += paidTax;
     redirected += reinjected;
     realDistributions += grossPaid / d;
-    realTaxes += paidTax / d;
+    realTaxes += incomeTaxes / d;
+    realDistributedTaxes += paidTax / d;
     realRedirected += reinjected / d;
     realConsumed += (netPaid - reinjected) / d;
     // Les revenus non réinvestis sont consommés, jamais ajoutés au patrimoine.

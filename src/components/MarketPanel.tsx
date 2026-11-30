@@ -65,7 +65,10 @@ export default function MarketPanel({ data, onSave, tab, sidebar, owner }: { dat
       <h1>{tab === 'dashboard' ? 'Mon patrimoine' : tab === 'stocks' ? 'Portefeuille boursier' : tab === 'scpi' ? 'Portefeuille SCPI' : tab === 'simulation' ? 'Simulation' : 'Mon portefeuille'}<span>.</span></h1>
       <div className="portfolio-heading-actions">
         {tab === 'simulation' && <div className="simulation-heading-slot" ref={setSimulationActions} />}
-        {tab === 'scpi' && <a className="sync-market-button" href="https://app.louveinvest.com/dashboard" target="_blank" rel="noopener noreferrer">Louve Invest <span aria-hidden="true">↗</span></a>}
+        {tab === 'scpi' && <>
+          <a className="sync-market-button" href="https://app.louveinvest.com/dashboard" target="_blank" rel="noopener noreferrer">Louve Invest <span aria-hidden="true">↗</span></a>
+          <a className="sync-market-button" href="https://community.louveinvest.com/" target="_blank" rel="noopener noreferrer">Forum Louve Invest <span aria-hidden="true">↗</span></a>
+        </>}
         {tab === 'stocks' && <a className="sync-market-button" href="https://www.google.com/finance/portfolio/4f945656-361f-46ac-abdc-72abd01ed02c?tab=insights&window=1M" target="_blank" rel="noopener noreferrer">Google Finance <span aria-hidden="true">↗</span></a>}
         {tab !== 'simulation' && <PortfolioStatus updatedAt={data.updatedAt} syncing={syncing} onSync={() => void synchronize()} hideSync={tab === 'scpi'} />}
       </div>

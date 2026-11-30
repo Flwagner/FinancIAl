@@ -18,7 +18,9 @@ export function defaultTaxRate(category: string, envelope: string): number {
   // Bricks : flat taxe, comme un revenu du capital.
   if (category === 'Bricks') return 31.4;
   if (basket === 'PEA' || basket === 'PEE' || basket === 'PEA-PME') return 18.6;
-  if (basket === 'Assurance vie') return 26.1;
+  // Hypothèse simplifiée : contrat de plus de 8 ans, fraction éligible à 7,5 %
+  // d’IR + 17,2 % de PS (exception assurance-vie en 2026), hors abattement annuel.
+  if (basket === 'Assurance vie') return 24.7;
   // CTO, direct : plus-value mobilière au PFU 2026 (12,8 % + 18,6 %).
   return 31.4;
 }
