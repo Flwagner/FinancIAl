@@ -29,7 +29,9 @@ test('la projection de la courbe suit le patrimoine actuel sans modifier les rel
   assert.equal(currentReadings(history).actual?.total, 247598);
   assert.equal(history.length, 2);
   assert.equal(currentReadings(evolutionReadings(readings, 0)).projection?.total, 0);
-  assert.deepEqual(evolutionReadings([readings[0]], 248504), [readings[0]]);
+  assert.deepEqual(evolutionReadings([readings[0]], 248504).map(r => [r.date, r.total, r.projected]), [
+    ['2026-11-01', 247598, false], ['2026-12-01', 248504, true],
+  ]);
   assert.deepEqual(evolutionReadings([], 248504), []);
   assert.deepEqual(readings, original);
 });

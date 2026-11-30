@@ -14,6 +14,46 @@ const portfolio: Portfolio = { goals: { capital: 250000, annual: 36000, monthly:
 ] };
 const timestamp = '2026-11-05T09:15:00.000Z';
 
+test('la courbe génère M+1 sans projection stockée, même après décembre', () => {
+  const data = { ...portfolio, readings: [reading] };
+  const december = freezeCurrentMonth(data, 250000, '2026-12-05', '2026-12-05T10:00:00Z');
+  const original = structuredClone(december);
+  const history = evolutionReadings(december.readings, 251234.56, december.monthlySnapshots);
+  assert.deepEqual(history.map(r => [r.date, r.total, r.projected]), [
+    ['2026-12-01', 250000, false], ['2027-01-01', 251234.56, true],
+  ]);
+  assert.deepEqual(december, original, 'aucune projection ajoutée aux données persistées');
+  const refreshed = evolutionReadings(december.readings, 0, december.monthlySnapshots);
+  assert.equal(refreshed[0].total, 250000, 'le montant figé ne suit pas le patrimoine courant');
+  assert.equal(refreshed[1].total, 0, 'la projection reprend exactement le montant courant, même nul');
+});
+
+test('figer janvier transforme le point provisoire en réel et décale la projection à février', () => {
+  const december = freezeCurrentMonth({ ...portfolio, readings: [reading] }, 250000, '2026-12-05', '2026-12-05T10:00:00Z');
+  const january = freezeCurrentMonth(december, 251000, '2027-01-10', '2027-01-10T10:00:00Z');
+  const history = evolutionReadings(january.readings, 251500, january.monthlySnapshots);
+  assert.deepEqual(history.map(r => [r.date, r.total, r.projected]), [
+    ['2026-12-01', 250000, false], ['2027-01-01', 251000, false], ['2027-02-01', 251500, true],
+  ]);
+  assert.equal(history.filter(r => r.projected).length, 1);
+});
+
+test('les anciennes projections sont remplacées par un seul M+1, sans inventer les mois manquants', () => {
+  const readings = [...portfolio.readings,
+    { id: 'stale', date: '2026-09-01', total: 999999, projected: true, positions: [] },
+    { id: 'far', date: '2028-01-01', total: 999999, projected: true, positions: [] },
+  ];
+  const original = structuredClone(readings);
+  const snapshots = [{ month: '2026-12', total: 250000, capturedAt: '2026-12-05T10:00:00Z' }];
+  const history = evolutionReadings(readings.reverse(), 251000, snapshots);
+  assert.deepEqual(history.map(r => [r.date, r.total, r.projected]), [
+    ['2026-10-01', 249000, false], ['2026-11-01', 247598, false],
+    ['2026-12-01', 250000, false], ['2027-01-01', 251000, true],
+  ]);
+  assert.deepEqual(readings, original.reverse(), 'ni suppression ni modification des relevés source');
+  assert.deepEqual(evolutionReadings([portfolio.readings.at(-1)!], 251000), [], 'aucun mois réel inventé');
+});
+
 test('figer le 5 capture novembre et conserve la date réelle sans modifier les placements', () => {
   const original = structuredClone(portfolio);
   const next = freezeCurrentMonth(portfolio, reading.total, '2026-11-05', timestamp);

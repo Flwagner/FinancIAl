@@ -100,10 +100,18 @@ export function monthlyReadings(readings: Reading[], snapshots: MonthlySnapshot[
   ].sort((a, b) => a.date.localeCompare(b.date));
 }
 export function evolutionReadings(readings: Reading[], currentTotal: number, snapshots: MonthlySnapshot[] = []) {
-  const history = monthlyReadings(readings, snapshots);
-  const { projection } = currentReadings(history);
-  // La projection courante reflète le même portefeuille que la carte patrimoine.
-  return history.map(reading => reading === projection ? { ...reading, total: currentTotal } : reading);
+  const history = monthlyReadings(readings, snapshots).filter(reading => !reading.projected);
+  const lastActual = history.at(-1);
+  if (!lastActual) return history;
+  const [year, month] = lastActual.date.split('-').map(Number);
+  const nextMonth = month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`;
+  // Point d'affichage uniquement : M+1 suit la carte patrimoine, jamais un
+  // rendement théorique ou une ancienne projection stockée. Seul « Figer »
+  // crée un montant mensuel définitif ; le prochain point est alors décalé.
+  return [...history, {
+    id: `projection-${nextMonth}`, date: `${nextMonth}-01`,
+    projected: true, total: currentTotal, positions: [],
+  }];
 }
 export function saveCurrentReading(data: Portfolio, draft: Reading, date: string, id: string): Portfolio {
   const existing = data.readings.find(r => r.date === date);

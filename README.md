@@ -99,7 +99,7 @@ Tests des écritures : `npm run test:boursosync:db` utilise exclusivement un Pos
 
 Le dashboard et les objectifs affichent les placements du dernier relevé détaillé disponible dans `portfolios.data.readings`, quelle que soit sa date. Le caractère projeté du point global ne masque pas les placements associés.
 
-Seule la courbe utilise les totaux globaux datés du premier jour de chaque mois. Les détails plus récents restent visibles dans le dashboard sans ajouter de point quotidien à la courbe. Les montants et les taux de marché sont relus au chargement de la page, après une connexion, une sauvegarde ou une synchronisation manuelle. Aucune actualisation périodique ni au retour sur la fenêtre : recharger la page pour reprendre les modifications faites ailleurs (extension BoursoBank, autre appareil).
+La courbe affiche les totaux mensuels figés en trait plein. Elle ajoute automatiquement un seul point **M+1 après le dernier mois figé**, en pointillés sous la légende **Projection**, au montant exact de **Patrimoine actuel** (sans rendement prévisionnel). Après décembre figé, ce point correspond à janvier de l’année suivante. Figer ce mois rend son montant définitif et décale le pointillé au mois suivant. Les anciennes projections stockées ne pilotent plus cette courbe ; ce point provisoire est calculé pour l’affichage uniquement, sans écriture en base. Les détails plus récents restent visibles dans le dashboard sans ajouter de point quotidien à la courbe. Les montants et les taux de marché sont relus au chargement de la page, après une connexion, une sauvegarde ou une synchronisation manuelle. Aucune actualisation périodique ni au retour sur la fenêtre : recharger la page pour reprendre les modifications faites ailleurs (extension BoursoBank, autre appareil).
 
 ## Calculs V1
 
@@ -131,7 +131,7 @@ Les cours sont lus en pagination depuis `market_prices`, uniquement après conne
 - Rendement global = taux pondéré des montants × taux annuels / capital détaillé, affiché avec deux décimales.
 - Total en tête = somme des derniers montants détaillés disponibles, indépendamment des totaux mensuels ; répartitions et estimations utilisent ces mêmes placements et les derniers taux de marché disponibles.
 - Progression en cours = total actuel − dernier point mensuel réel validé de la courbe, sans utiliser les projections. Les apports/retraits ne sont pas isolés : ce n’est pas une performance financière nette des flux.
-- Une projection ne devient jamais réelle automatiquement : modifier sa nature et valider le relevé à la clôture.
+- Le point **Projection** de la courbe ne devient jamais réel automatiquement : utiliser **Figer** pour capturer le mois. La projection M+1 est ensuite recréée pour le mois suivant.
 
 ## Rendements automatiques sur 365 jours
 
