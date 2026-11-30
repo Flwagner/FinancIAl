@@ -8,6 +8,8 @@ interface InstallPrompt extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+const dismissedKey = 'financial:pwa-install-dismissed:v1';
+
 export default function Pwa() {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [ios, setIos] = useState(false);
@@ -15,6 +17,8 @@ export default function Pwa() {
   const [help, setHelp] = useState(false);
 
   useEffect(() => {
+    try { setDismissed(localStorage.getItem(dismissedKey) === 'true'); }
+    catch { /* Le bandeau reste utilisable si le stockage navigateur est bloqué. */ }
     const standalone = window.matchMedia('(display-mode: standalone)');
     const isStandalone = () => standalone.matches || (navigator as Navigator & { standalone?: boolean }).standalone;
     const onPrompt = (event: Event) => {
@@ -37,6 +41,13 @@ export default function Pwa() {
     };
   }, []);
 
+  function dismiss() {
+    setDismissed(true);
+    setHelp(false);
+    try { localStorage.setItem(dismissedKey, 'true'); }
+    catch { /* Masqué pour cette session si la préférence ne peut pas être conservée. */ }
+  }
+
   async function install() {
     if (!prompt) { setHelp(value => !value); return; }
     try {
@@ -50,7 +61,7 @@ export default function Pwa() {
   if (dismissed || (!prompt && !ios)) return null;
   return <aside className="pwa-install" aria-label="Installer l’application">
     <button className="button" onClick={() => void install()} aria-expanded={ios ? help : undefined}><Download size={17} />Installer FinancIAl</button>
-    <button className="icon-button" onClick={() => setDismissed(true)} aria-label="Masquer l’installation"><X size={18} /></button>
+    <button className="icon-button" onClick={dismiss} aria-label="Masquer l’installation"><X size={18} /></button>
     {ios && help && <p>Dans Safari, ouvre le menu <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong> et confirme avec <strong>Ajouter</strong>.</p>}
   </aside>;
 }

@@ -4,6 +4,15 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import manifest from '../src/app/manifest';
 
+test('fermeture du bandeau d’installation : préférence locale relue au montage et conservée au clic', () => {
+  const source = readFileSync(new URL('../src/components/Pwa.tsx', import.meta.url), 'utf8');
+  assert.match(source, /const dismissedKey = 'financial:pwa-install-dismissed:v1'/);
+  assert.match(source, /try \{ setDismissed\(localStorage\.getItem\(dismissedKey\) === 'true'\); \}/);
+  assert.match(source, /function dismiss\(\) \{\s+setDismissed\(true\);\s+setHelp\(false\);\s+try \{ localStorage\.setItem\(dismissedKey, 'true'\); \}\s+catch/);
+  assert.match(source, /onClick=\{dismiss\} aria-label="Masquer l’installation"/);
+  assert.match(source, /if \(dismissed \|\| \(!prompt && !ios\)\) return null/);
+});
+
 function worker(scope = 'https://example.org/FinancIAl/') {
   const listeners: Record<string, (event: any) => void> = {};
   const cached: string[] = [];
