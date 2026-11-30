@@ -1,13 +1,54 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { projectScenario, type SimulationLine, type Scenario } from '../src/lib/projection';
-import { projectRetirement, retirementChartPoints } from '../src/lib/retirement';
+import { projectRetirement, retirementChartPoints, stableRetirementRate } from '../src/lib/retirement';
 
 const line = (patch: Partial<SimulationLine> = {}): SimulationLine => ({
   id: 'a', name: 'Poche', allocation: 100, investmentWeight: 100, growth: 0, income: 0, reinvest: true, ...patch,
 });
 const start = { balances: [100000], basis: [100000] };
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} ≠ ${expected}`);
+test('taux stable : revenus nets, croissance, inflation et horizons pris en compte sans mutation', () => {
+  for (const years of [1, 30, 50]) {
+    const lines = [line({ income: 10, tax: 50 })];
+    const before = structuredClone({ start, lines });
+    const result = stableRetirementRate(start, lines, years)!;
+    near(result.rate, 5);
+    near(result.deviation, 0);
+    assert.deepEqual({ start, lines }, before);
+    const growth = stableRetirementRate(start, [line({ growth: 7 })], years)!;
+    assert.ok(growth.rate > 6 && growth.rate < 7);
+    assert.equal(growth.rate, Number(growth.rate.toFixed(1)));
+    assert.ok(growth.deviation < 5);
+    const real = stableRetirementRate(start, [line({ growth: 7 })], years, { inflation: 2, accumulationYears: 20 })!;
+    assert.ok(real.rate < growth.rate);
+    assert.equal(real.rate, Number(real.rate.toFixed(1)));
+    assert.ok(real.deviation < 5);
+  }
+});
+test('taux stable : capital nul, rendement nul ou négatif et absence de solution exacte', () => {
+  assert.equal(stableRetirementRate({ balances: [0], basis: [0] }, [line()], 30), null);
+  near(stableRetirementRate(start, [line()], 30)!.rate, 0);
+  const loss = stableRetirementRate(start, [line({ growth: -5 })], 30)!;
+  near(loss.rate, 0);
+  assert.ok(loss.deviation > 70);
+  const inflation = stableRetirementRate(start, [line()], 30, { inflation: 2 })!;
+  near(inflation.rate, 0);
+  assert.ok(inflation.deviation > 40);
+});
+test('taux stable multi-poches : minimise les écarts sur toute la durée, pas seulement à la fin', () => {
+  const seed = { balances: [50000, 50000], basis: [40000, 50000] };
+  const lines = [line({ growth: 10, tax: 30 }), line({ id: 'b', income: 3, tax: 20 })];
+  const result = stableRetirementRate(seed, lines, 30)!;
+  const points = projectRetirement(seed, lines, result.rate, 30);
+  const changes = points.map(p => (p.capital / points[0].capital - 1) * 100);
+  assert.ok(result.deviation > .01, 'ne promet pas une stabilité parfaite');
+  near(result.deviation, Math.max(...changes.map(Math.abs)));
+  for (const delta of [-.1, .1]) {
+    const other = projectRetirement(seed, lines, result.rate + delta, 30);
+    assert.ok(Math.max(...other.map(p => Math.abs(p.capital / other[0].capital - 1) * 100)) > result.deviation);
+  }
+});
 test('courbe de rente : départ à la première rente estimée, flux suivants conservés sans mutation', () => {
   const points = projectRetirement(start, [line()], 5, 30);
   const snapshot = structuredClone(points);

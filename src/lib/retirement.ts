@@ -1,6 +1,41 @@
 import type { ProjectionPoint, SimulationLine } from './projection';
 
-export const defaultRetirement = { rate: 5, years: 30 };
+export const defaultRetirement = { years: 30 };
+
+// Un taux constant ne peut pas aplatir toutes les trajectoires multi-poches.
+// Minimiser le pire écart au capital initial aux échéances annuelles, plutôt
+// que de ne viser que le capital final. Chaque capital décroît avec le retrait :
+// le meilleur compromis équilibre l'excédent maximal et le déficit maximal.
+export function stableRetirementRate(
+  start: Pick<ProjectionPoint, 'balances' | 'basis'>,
+  lines: SimulationLine[],
+  years: number,
+  options: { inflation?: number; accumulationYears?: number } = {},
+): { rate: number; deviation: number } | null {
+  const initial = projectRetirement(start, lines, 0, years, options)[0].capital;
+  if (!initial) return null;
+  const extremes = (rate: number) => {
+    const changes = projectRetirement(start, lines, rate, years, options).map(p => (p.capital / initial - 1) * 100);
+    return { surplus: Math.max(0, ...changes), deficit: Math.max(0, ...changes.map(v => -v)) };
+  };
+  let low = 0, high = 100;
+  for (let i = 0; i < 45; i++) {
+    const mid = (low + high) / 2;
+    const { surplus, deficit } = extremes(mid);
+    if (surplus > deficit) low = mid;
+    else high = mid;
+  }
+  // Comparer les deux dixièmes voisins : le meilleur taux affichable n'est
+  // pas forcément l'arrondi arithmétique du meilleur taux à pleine précision.
+  const tenth = (low + high) / 2 * 10;
+  const candidates = [Math.floor(tenth), Math.ceil(tenth)].map(value => {
+    const rate = Math.min(100, Math.max(0, value / 10));
+    const { surplus, deficit } = extremes(rate);
+    return { rate, deviation: Math.max(surplus, deficit) };
+  });
+  return candidates.reduce((best, candidate) => candidate.deviation < best.deviation ? candidate : best);
+}
+
 export type RetirementPoint = {
   year: number; capital: number; monthlyIncome: number; monthlyBeforeSaleTax: number; taxes: number;
 };

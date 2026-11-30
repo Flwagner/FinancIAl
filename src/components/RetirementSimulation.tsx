@@ -4,7 +4,7 @@ import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContai
 import { euro, percent1 } from '@/lib/portfolio';
 import type { ProjectionPoint, SimulationLine } from '@/lib/projection';
 import { projectionAxis, projectionAxisLabel } from '@/lib/projection-axis';
-import { projectRetirement, retirementChartPoints } from '@/lib/retirement';
+import { projectRetirement, retirementChartPoints, stableRetirementRate } from '@/lib/retirement';
 
 function RetirementNumber({ label, value, min, max, step, onChange }: {
   label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void;
@@ -18,15 +18,22 @@ function RetirementNumber({ label, value, min, max, step, onChange }: {
     onChange={e => {
       setDraft(e.target.value);
       const next = e.target.valueAsNumber;
-      if (Number.isFinite(next) && next >= min && next <= max && (step !== 1 || Number.isInteger(next))) onChange(next);
+      if (Number.isFinite(next) && next >= min && next <= max && (step !== 1 || Number.isInteger(next))) {
+        const rounded = step === 1 ? next : Number(next.toFixed(1));
+        setDraft(String(rounded));
+        onChange(rounded);
+      }
     }} />;
 }
 
-export default function RetirementSimulation({ start, lines, rate, years, accumulationYears, inflation, taxEnabled, scenarioName, startAge, onChange }: {
-  start: ProjectionPoint; lines: SimulationLine[]; rate: number; years: number; accumulationYears: number;
+export default function RetirementSimulation({ start, lines, rate: selectedRate, years, accumulationYears, inflation, taxEnabled, scenarioName, startAge, onChange }: {
+  start: ProjectionPoint; lines: SimulationLine[]; rate?: number; years: number; accumulationYears: number;
   inflation: number; taxEnabled: boolean; scenarioName: string; startAge: number | null;
   onChange: (settings: { rate: number; years: number }) => void;
 }) {
+  const stable = useMemo(() => stableRetirementRate(start, lines, years, { inflation, accumulationYears }),
+    [start, lines, years, inflation, accumulationYears]);
+  const rate = Number((selectedRate ?? stable?.rate ?? 0).toFixed(1));
   const points = useMemo(() => projectRetirement(start, lines, rate, years, { inflation, accumulationYears }),
     [start, lines, rate, years, inflation, accumulationYears]);
   const initial = points[0], first = points[1], end = points.at(-1)!;
@@ -51,7 +58,15 @@ export default function RetirementSimulation({ start, lines, rate, years, accumu
         onChange={value => onChange({ rate: value, years })} /></label>
       <label>Durée de rente (ans)<RetirementNumber label="Durée de rente" min={1} max={50} step={1} value={years}
         onChange={value => onChange({ rate, years: value })} /></label>
+      <button type="button" className="sim-stabilize-button" disabled={!stable}
+        aria-describedby="sim-stabilize-help"
+        onClick={() => stable && onChange({ rate: stable.rate, years })}>Stabiliser le capital</button>
     </div>
+    <p id="sim-stabilize-help" className="sim-help sim-stabilize-help" role="status">
+      {!stable ? 'Aucun capital disponible pour calculer un taux de retrait.' : rate === stable.rate
+        ? <>Taux ajusté : {stable.rate.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %. Écart maximal au capital de départ : {percent1(stable.deviation)} aux échéances annuelles, en {unit}. {stable.deviation > 0.01 ? 'Une stabilité parfaite n’est pas atteinte avec ce taux arrondi dans ce scénario.' : 'Capital stable aux échéances annuelles dans cette projection.'}</>
+        : <>Cherche le taux constant qui minimise le plus grand écart au capital de départ sur les {years} ans, en {unit}, avec la fiscalité choisie. La stabilité parfaite n’est pas toujours possible.</>}
+    </p>
     <div className="metrics sim-retirement-metrics">
       <section className="metric featured"><div className="metric-label">Rente mensuelle · première année</div><strong className="lime">{euro(first.monthlyIncome)}</strong><div className="metric-note">{taxEnabled ? 'Après impôts estimés sur les revenus et les cessions' : 'Sans fiscalité'} · moyenne mensuelle</div></section>
       <section className="metric"><div className="metric-label">Rente mensuelle · année {years}</div><strong className="lime">{euro(end.monthlyIncome)}</strong><div className="metric-note">Variable : elle suit l’évolution du capital</div></section>
