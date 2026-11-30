@@ -8,6 +8,18 @@ const scenario = (name = 'Portefeuille'): Scenario => ({
   lines: [{ id: 'line', name: 'Actions', allocation: 100, investmentWeight: 100, growth: 7, income: 0, reinvest: true }],
 });
 const settings = { inflation: 2.5, inflationEnabled: true, taxEnabled: true };
+test('réglages rente conservés dans les brouillons et sensibles aux empreintes, anciens réglages inchangés', () => {
+  const next = { ...settings, retirement: { rate: 4.5, years: 40 } };
+  assert.deepEqual(parseSimulationSettings(next), next);
+  const draft = { scenarios: [scenario()], base: null, horizon: 20, settings: next };
+  assert.deepEqual(parseSimulationDraft(JSON.stringify(draft)), draft);
+  assert.notEqual(simulationFingerprint(draft.scenarios, 20, next), simulationFingerprint(draft.scenarios, 20, settings));
+  assert.deepEqual(parseSimulationSettings(settings), settings);
+  for (const retirement of [null, [], { rate: -1, years: 30 }, { rate: 101, years: 30 },
+    { rate: 5, years: 0 }, { rate: 5, years: 51 }, { rate: 5, years: 3.5 }, { rate: NaN, years: 30 }]) {
+    assert.equal(parseSimulationSettings({ ...settings, retirement }), null);
+  }
+});
 test('sans stockage local, un autre appareil charge les scénarios, l’horizon et les réglages en base', () => {
   const cloud = [scenario()];
   const result = resolveSimulationDraft(cloud, null, null, 30, settings);

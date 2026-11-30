@@ -34,5 +34,23 @@
 .sim-unit{font-size:11px;color:var(--muted)}
 .simulation input:disabled{opacity:.45;cursor:not-allowed}
 .sim-result-heading .sim-net-tabs{margin-left:auto}
+.sim-result-heading{flex-wrap:wrap}
 .sim-net-tabs button{white-space:nowrap}
+.sim-retirement-fields{grid-template-columns:repeat(2,minmax(0,220px));margin:20px 0}
+.sim-retirement-metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px}
+.sim-retirement .metric{min-width:0}
+.sim-retirement .metric>strong{font-size:26px}
+.sim-retirement .panel-heading p{margin:8px 0 0;color:var(--muted);font-size:12px}
+.sim-retirement .tag{white-space:nowrap}
+.sim-retirement-status{color:var(--muted);font-size:12px;line-height:1.8}
+.sim-retirement-status b{color:var(--text)}
+.sim-retirement-tooltip{background:#191e1a;border:1px solid #3c493b;border-radius:10px;padding:14px;font-size:12px;color:var(--text)}
+.sim-retirement-tooltip p{margin:8px 0}
+.sim-retirement-tooltip small{color:var(--muted)}
+.sim-retirement-axis-labels{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;color:var(--text)}
+.sim-retirement .recharts-legend-wrapper{font-size:11px}
+.sim-retirement-assumptions{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.sim-retirement-assumptions summary{cursor:pointer;color:var(--muted);font-size:11px}
+@media(max-width:800px){.sim-retirement-metrics{grid-template-columns:1fr}.sim-retirement .panel-heading{flex-wrap:wrap}}
+@media(max-width:640px){.sim-retirement-fields label:first-child{grid-column:auto}.sim-retirement-fields{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.sim-factors{gap:12px}.sim-result-heading .sim-net-tabs{margin-left:0}}

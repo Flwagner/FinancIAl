@@ -4,6 +4,18 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../src/components/Simulation.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/components/simulation.css', import.meta.url), 'utf8');
+test('projection : patrimoine mis en avant en vert et gains cumulés neutres', () => {
+  assert.match(source, /<strong className="lime">\{euro\(shown\(end\)\)\}<\/strong>/);
+  assert.match(source, /Gains cumulés<\/div><strong>\{euro\(shown\(end\) - end\.contributions\)\}<\/strong>/);
+});
+test('bloc rente placé après les trajectoires d’accumulation, alimenté par le capital nominal et les mêmes poches', () => {
+  assert.ok(source.indexOf('<RetirementSimulation') > source.indexOf('className="sim-summary"'));
+  assert.match(source, /<h2>Projection dans le temps<\/h2>/);
+  assert.match(source, /<h2>Evolution du patrimoine<\/h2>/);
+  assert.ok(source.indexOf('<RetirementSimulation') > source.indexOf('Evolution du patrimoine'));
+  assert.match(source, /start=\{nominalEnd\} lines=\{groupedProjectionScenario\(selected, defaults, settings\.taxEnabled\)\.lines\}/);
+  assert.match(source, /onChange=\{retirement => commit\(scenarios, years, \{ \.\.\.settings, retirement \}\)\}/);
+});
 
 test('capital initial : import explicite du total actuel sans remplacer les autres paramètres', () => {
   assert.match(source, /const portfolioCapital = Math\.round\(defaults\.positions\.reduce\(\(total, position\) => total \+ position\.amount, 0\)\)/);

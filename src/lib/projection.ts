@@ -16,7 +16,7 @@ export type Scenario = {
 export type ProjectionPoint = {
   year: number; invested: number; consumed: number; total: number; contributions: number;
   gains: number; annualIncome: number; distributions: number; redirected: number;
-  balances: number[];
+  balances: number[]; basis: number[];
   // Impôt cumulé sur tous les revenus (taxes), dont ceux encaissés hors de leur
   // poche (distributedTaxes), impôt de sortie et valorisation nette correspondante.
   taxes: number; distributedTaxes: number; exitTax: number; netTotal: number; netBalances: number[];
@@ -96,6 +96,7 @@ export function projectScenario(s: Scenario, years = 20, options: ProjectionOpti
       distributions: inflation ? realDistributions : distributions,
       redirected: inflation ? realRedirected : redirected,
       balances: balances.map(balance => balance / d),
+      basis: basis.map(value => value / d),
       taxes: inflation ? realTaxes : taxes,
       distributedTaxes: inflation ? realDistributedTaxes : distributedTaxes,
       exitTax: exitTax / d,

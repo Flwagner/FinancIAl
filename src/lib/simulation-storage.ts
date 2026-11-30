@@ -4,14 +4,22 @@ export type SimulationSettings = {
   inflation: number;          // %/an, 0 à 20
   inflationEnabled: boolean;
   taxEnabled: boolean;
+  retirement?: { rate: number; years: number };
 };
 export const defaultSimulationSettings: SimulationSettings = { inflation: 2, inflationEnabled: false, taxEnabled: false };
 export function parseSimulationSettings(value: unknown): SimulationSettings | null {
   if (value === undefined) return defaultSimulationSettings;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { inflation, inflationEnabled, taxEnabled } = value as Record<string, unknown>;
+  const { inflation, inflationEnabled, taxEnabled, retirement } = value as Record<string, unknown>;
   if (typeof inflation !== 'number' || !Number.isFinite(inflation) || inflation < 0 || inflation > 20) return null;
   if (typeof inflationEnabled !== 'boolean' || typeof taxEnabled !== 'boolean') return null;
+  if (retirement !== undefined) {
+    if (!retirement || typeof retirement !== 'object' || Array.isArray(retirement)) return null;
+    const { rate, years } = retirement as Record<string, unknown>;
+    if (typeof rate !== 'number' || !Number.isFinite(rate) || rate < 0 || rate > 100
+      || typeof years !== 'number' || !Number.isInteger(years) || years < 1 || years > 50) return null;
+    return { inflation, inflationEnabled, taxEnabled, retirement: { rate, years } };
+  }
   return { inflation, inflationEnabled, taxEnabled };
 }
 export type SimulationWorkspace = { scenarios: Scenario[]; horizon: number; settings: SimulationSettings };

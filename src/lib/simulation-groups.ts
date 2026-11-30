@@ -73,11 +73,14 @@ export function groupedScenarioErrors(scenario: Scenario, defaults: Defaults): s
 }
 export function projectGroupedScenario(scenario: Scenario, years: number, defaults: Defaults,
   options: { inflation?: number; tax?: boolean } = {}): ProjectionPoint[] {
+  return projectScenario(groupedProjectionScenario(scenario, defaults, options.tax !== false), years, { inflation: options.inflation });
+}
+// Partagé par l’accumulation et la rente : mêmes poches et mêmes taux affichés.
+export function groupedProjectionScenario(scenario: Scenario, defaults: Defaults, taxEnabled = true): Scenario {
   const errors = groupedScenarioErrors(scenario, defaults);
   if (errors.length) throw new Error(errors.join(' '));
   const groups = simulationGroups(scenario.lines, defaults);
-  const taxEnabled = options.tax !== false;
-  return projectScenario({
+  return {
     ...scenario,
     lines: groups.map(group => ({
       id: group.id, name: group.name,
@@ -90,5 +93,5 @@ export function projectGroupedScenario(scenario: Scenario, years: number, defaul
       // Plus-value immobilière exonérée après 22 ans d’IR et 30 ans de PS.
       taxableGain: group.name !== 'SCPI',
     })),
-  }, years, { inflation: options.inflation });
+  };
 }
