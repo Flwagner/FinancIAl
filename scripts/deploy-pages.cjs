@@ -5,12 +5,15 @@ module.exports = async function deployPages({ github, context, core, artifactId 
   now = Date.now,
   timeoutMs = 600000,
 } = {}) {
-  if (!/^[1-9]\d*$/.test(String(artifactId))) throw new Error('Identifiant d’archive Pages manquant ou invalide.');
+  const numericArtifactId = Number(artifactId);
+  if (!/^[1-9]\d*$/.test(String(artifactId)) || !Number.isSafeInteger(numericArtifactId)) {
+    throw new Error('Identifiant d’archive Pages manquant ou invalide.');
+  }
   const repo = { owner: context.repo.owner, repo: context.repo.repo };
   const oidcToken = await core.getIDToken();
   const { data: deployment } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
     ...repo,
-    artifact_id: artifactId,
+    artifact_id: numericArtifactId,
     pages_build_version: context.sha,
     oidc_token: oidcToken,
   });

@@ -34,16 +34,17 @@ test('Pages : déploie l’identifiant exact de l’upload avec OIDC, sans reche
   const h = harness(['building', 'succeed']);
   await deployPages(h.args, h.options);
   assert.deepEqual(h.calls[0].params, {
-    owner: 'owner', repo: 'repo', artifact_id: '15393760186',
+    owner: 'owner', repo: 'repo', artifact_id: 15393760186,
     pages_build_version: 'commit', oidc_token: 'test-oidc-token',
   });
   assert.equal(h.outputs.page_url, 'https://example.github.io/repo/');
+  assert.equal(typeof h.calls[0].params.artifact_id, 'number', 'le schéma de l’API Pages exige un nombre');
   assert.equal(h.calls.filter(c => c.route.startsWith('POST')).length, 1);
   assert.ok(h.calls.every(c => !c.route.includes('/artifacts')));
 });
 
 test('Pages : aucun déploiement si l’upload n’a pas produit d’identifiant', async () => {
-  for (const artifactId of ['', 'undefined', '0', '-1', 'name']) {
+  for (const artifactId of ['', 'undefined', '0', '-1', 'name', '1.5', '9007199254740993']) {
     const h = harness();
     await assert.rejects(deployPages({ ...h.args, artifactId }, h.options), /invalide/);
     assert.equal(h.calls.length, 0);
