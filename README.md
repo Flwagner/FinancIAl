@@ -358,6 +358,18 @@ Tests SQL : après le bootstrap et les schémas dans un PostgreSQL 17 **jetable*
 2. Dans Settings → Secrets and variables → Actions → **Variables**, créer `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 3. Pousser sur `main` : `.github/workflows/deploy.yml` installe, vérifie les types, teste, exporte et déploie `out/`.
 
+Le workflow sépare `build` (tests, export et upload) et `deploy` (publication).
+L’identifiant renvoyé par `upload-pages-artifact` est transmis directement à l’API
+Pages avec le jeton OIDC du job, via `scripts/deploy-pages.cjs`. Cela évite la
+recherche par nom dans l’index d’archives, affectée par un retard de visibilité
+([actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)).
+La publication attend le statut de réussite, avec délai maximal de 10 minutes
+et annulation en cas de dépassement ; un échec réel reste bloquant.
+Si seule la publication échoue, relancer **uniquement le job `deploy`** :
+ne pas réenvoyer l’archive avec « Re-run all jobs ». L’archive est conservée un
+jour ; après expiration, lancer un nouveau workflow avec **Run workflow**.
+Un nouveau push n’interrompt pas une publication déjà en cours.
+
 Le chemin `/NOM_DU_REPO` est calculé par l’Action ; les dépôts `*.github.io` utilisent la racine. Pour un domaine personnalisé, adapter `NEXT_PUBLIC_BASE_PATH` dans le workflow. Authentification par mot de passe : aucun callback serveur. Pas de Route Handlers, Server Actions ou dépendance à un runtime Node en production. Les données sont chargées depuis Supabase après connexion, pas pendant la compilation. La clé publique est visible par conception : la protection repose sur RLS.
 
 ## Vérifications
