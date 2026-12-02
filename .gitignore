@@ -11,9 +11,8 @@ supabase/.temp/
 extension/project.json
 
 # Fichiers locaux d'outillage des agents IA
+# Seul le dossier des skills est versionné ; le reste de .agents/ reste local.
 .agents/*
 !.agents/skills/
-.agents/skills/*
-!.agents/skills/import-scpi/
 .playwright-mcp/
 skills-lock.json
