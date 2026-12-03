@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { currentSnapshot, euro, percent, type Portfolio } from '@/lib/portfolio';
-import { importScpi, latestScpi, matchScpi, scpiAllocation, scpiPositions, validateScpiImport, type ScpiImport } from '@/lib/scpi';
+import { importScpi, latestScpi, matchScpi, scpiAllocation, scpiAllocationLabel, scpiPositions, scpiSummary, validateScpiImport, type ScpiImport } from '@/lib/scpi';
 import { errorMessage } from '@/lib/errors';
 import { nextScpiSort, scpiColumns, sortScpiPositions, type ScpiSort } from '@/lib/scpi-sort';
 import { scpiCapitalHistory } from '@/lib/scpi-history';
@@ -11,8 +11,6 @@ import { groupSmallSlices } from '@/lib/distribution';
 import { Distribution } from './Charts';
 import './scpi.css';
 
-const sectors: Record<string, string> = { business: 'Commerces', health: 'Santé', hotels: 'Hôtels', local: 'Locaux d’activité', logistic: 'Logistique', office: 'Bureaux', residential: 'Résidentiel', diversified: 'Diversifié', forest: 'Forêts', transportation: 'Transports', other: 'Autres' };
-const countries: Record<string, string> = { FRA: 'France', DEU: 'Allemagne', ESP: 'Espagne', GBR: 'Royaume-Uni', IRL: 'Irlande', ITA: 'Italie', NLD: 'Pays-Bas', BEL: 'Belgique', PRT: 'Portugal', POL: 'Pologne', USA: 'États-Unis', CAN: 'Canada', FIN: 'Finlande', LTU: 'Lituanie', SVN: 'Slovénie', LVA: 'Lettonie', CZE: 'Tchéquie', EST: 'Estonie', SVK: 'Slovaquie', AUT: 'Autriche', HUN: 'Hongrie', DNK: 'Danemark', SWE: 'Suède', GRC: 'Grèce', CYP: 'Chypre', LUX: 'Luxembourg', CHE: 'Suisse', other: 'Autres pays' };
 const date = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString('fr-FR');
 const chartDate = (timestamp: number) => date(new Date(timestamp).toISOString().slice(0, 10));
 const signed = (n: number) => `${n > 0 ? '+' : ''}${euro(n)}`;
@@ -27,13 +25,7 @@ export default function ScpiPortfolio({ data, onSave, previewOnly = false }: { d
   const positions = scpiPositions(data);
   const last = latestScpi(data);
   const sortedPositions = sortScpiPositions(positions, last, sort);
-  const total = positions.reduce((s, p) => s + p.amount, 0);
-  const annual = positions.reduce((s, p) => s + p.amount * p.rate / 100, 0);
-  const incompleteIncome = positions.some(p => p.scpiRateUnavailable);
-  const covered = positions.filter(p => last?.positions.some(l => l.id === p.scpiId) && p.amountSource !== 'manual');
-  const invested = covered.reduce((s, p) => s + last!.positions.find(l => l.id === p.scpiId)!.invested, 0);
-  const gain = covered.reduce((s, p) => s + p.amount, 0) - invested;
-  const completeGain = covered.length === positions.length && positions.length > 0;
+  const { total, annual, incompleteIncome, invested, gain, completeGain, withdrawal } = scpiSummary(positions, last);
   const { points: history, incompletePayments } = scpiCapitalHistory(data);
   const historyTicks = history.length ? [
     history[0].timestamp,
@@ -75,7 +67,7 @@ export default function ScpiPortfolio({ data, onSave, previewOnly = false }: { d
     <div className="scpi-intro"><div><p className="muted">{positions.length} SCPI · {last ? `Louve Invest · import du ${date(last.capturedAt)}` : 'Données de tes relevés · premier import Louve à effectuer'}</p></div></div>
     {last?.positions.some(p => p.rate === undefined) && <p className="notice">Certains taux N−1 ne sont pas fournis par Louve : les taux manuels antérieurs sont conservés quand ils existent, sinon les revenus restent incomplets.</p>}
     <div className="scpi-metrics">
-      <section className="panel metric"><span>Capital valorisé</span><strong>{euro(total)}</strong><small title="Valeur de retrait indicative · liquidité non garantie">Valeur de retrait : <b>{last && completeGain ? euro(last.positions.reduce((s, p) => s + p.withdrawalValue, 0)) : 'Non disponible'}</b></small><small>Prix de souscription · {snapshot ? date(snapshot.date) : 'sans relevé'}</small></section>
+      <section className="panel metric"><span>Capital valorisé</span><strong>{euro(total)}</strong><small title="Valeur de retrait indicative · liquidité non garantie">Valeur de retrait : <b>{withdrawal === null ? 'Non disponible' : euro(withdrawal)}</b></small><small>Prix de souscription · {snapshot ? date(snapshot.date) : 'sans relevé'}</small></section>
       <section className="panel metric scpi-income"><span>Revenus mensuels estimés</span><div className="scpi-income-value"><strong>{monthlyEuro.format(annual / 12)}<span className="scpi-income-unit">/mois</span></strong><span className="scpi-income-rate" aria-label="Rendement annualisé" title="Taux annuel pondéré par les montants détenus">{incompleteIncome ? 'Taux partiel' : percent(total ? annual / total * 100 : 0)}</span></div><small>{incompleteIncome ? 'Estimation partielle · taux manquants' : 'Taux annualisé · revenus théoriques'}</small></section>
       <section className="panel metric scpi-gain"><span>Plus/moins-value latente</span><div className="scpi-income-value"><strong className={completeGain && gain < 0 ? 'negative' : ''}>{completeGain ? signed(gain) : 'Non disponible'}</strong>{completeGain && invested > 0 && <span className={`scpi-income-rate${gain < 0 ? ' is-negative' : ''}`} aria-label="Plus ou moins-value en pourcentage" title="Écart entre valorisation et montant investi, rapporté au montant investi">{gain > 0 ? '+' : ''}{percent(gain / invested * 100)}</span>}</div><small>Prix de souscription − coût investi, frais inclus</small></section>
     </div>
@@ -100,7 +92,7 @@ export default function ScpiPortfolio({ data, onSave, previewOnly = false }: { d
       </section>
       <section className="panel"><h2>Répartition par SCPI</h2><Distribution data={positions.map(p => ({ name: p.name, value: p.amount }))} /></section>
     </div>
-    <div className="scpi-main-grid">{(['sectors', 'countries'] as const).map(field => <section className="panel" key={field}><h2>Répartition {field === 'sectors' ? 'sectorielle' : 'géographique'}</h2><Distribution data={groupSmallSlices(scpiAllocation(data, field).map(d => ({ ...d, name: (field === 'sectors' ? sectors : countries)[d.name] ?? d.name })), field === 'sectors' ? 'Autres' : 'Autres pays')} /></section>)}</div>
+    <div className="scpi-main-grid">{(['sectors', 'countries'] as const).map(field => <section className="panel" key={field}><h2>Répartition {field === 'sectors' ? 'sectorielle' : 'géographique'}</h2><Distribution data={groupSmallSlices(scpiAllocation(data, field).map(d => ({ ...d, name: scpiAllocationLabel(field, d.name) })), field === 'sectors' ? 'Autres' : 'Autres pays')} /></section>)}</div>
     <section className="panel"><h2>Détails SCPI</h2><div className="table-scroll"><table className="stock-table scpi-table"><thead><tr>{scpiColumns.map(([key, label]) => {
       const direction = sort?.key === key ? sort.direction : 'none';
       const Icon = direction === 'ascending' ? ArrowUp : direction === 'descending' ? ArrowDown : ArrowUpDown;

@@ -1,6 +1,6 @@
 'use client';
 import { ArrowUpRight, TrendingUp, Wallet, ArrowDownRight, ChartNoAxesCombined, House } from 'lucide-react';
-import { aggregate, currentReadings, currentSnapshot, displayedRate, evolutionReadings, euro, percent, summarize, type Portfolio } from '@/lib/portfolio';
+import { aggregate, currentReadings, currentSnapshot, dashboardEstimate, evolutionReadings, euro, percent, summarize, type Portfolio } from '@/lib/portfolio';
 import { Distribution, Evolution, Rates } from './Charts';
 import { groupedInvestments, livePositions, type MarketData } from '@/lib/market';
 import { coherentImpact } from '@/lib/sync-impact';
@@ -11,14 +11,10 @@ export default function Dashboard({ data, market = { returns: [], statuses: [] }
   const detailed = currentSnapshot(data);
   const live = livePositions(detailed, market);
   const positions = live.positions;
-  const stats = summarize(positions, live.categoryRates);
   const impact = coherentImpact(detailed, market, data.updatedAt);
-  const total = stats.total;
   // Le gain et l'équivalent mensuel découlent du taux affiché, pas de sa valeur
   // complète : 9,54 % × capital doit correspondre au gain affiché.
-  const rate = displayedRate(stats.rate);
-  const annual = total * rate / 100;
-  const monthly = annual / 12;
+  const { total, rate, annual, monthly } = dashboardEstimate(positions, live.categoryRates);
   const history = evolutionReadings(data.readings, total, data.monthlySnapshots);
   const baseline = currentReadings(history).actual;
   const change = baseline && detailed ? total - baseline.total : null;

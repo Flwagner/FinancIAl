@@ -74,6 +74,12 @@ export function summarize(positions: Position[], categoryRates: Record<string, n
   const annual = positions.reduce((sum, p) => sum + p.amount * (categoryRates[p.category] ?? p.rate) / 100, 0);
   return { total, annual, monthly: annual / 12, rate: total ? annual / total * 100 : 0 };
 }
+export function dashboardEstimate(positions: Position[], categoryRates: Record<string, number>) {
+  const { total, rate: rawRate } = summarize(positions, categoryRates);
+  const rate = displayedRate(rawRate);
+  const annual = total * rate / 100;
+  return { total, rate, annual, monthly: annual / 12 };
+}
 export function aggregate(positions: Position[], field: 'category' | 'envelope') {
   const groups = new Map<string, number>();
   positions.forEach(p => groups.set(p[field] || 'Non renseignée', (groups.get(p[field] || 'Non renseignée') || 0) + p.amount));

@@ -13,6 +13,7 @@ import ScpiPortfolio from './ScpiPortfolio';
 import Simulation from './Simulation';
 import PortfolioStatus from './PortfolioStatus';
 import SyncFeedback from './SyncFeedback';
+import CopyPortfolioContext from './CopyPortfolioContext';
 import { marketSyncMessage } from '@/lib/manual-market-sync';
 import { scpiPositions } from '@/lib/scpi';
 
@@ -70,7 +71,9 @@ export default function MarketPanel({ data, onSave, tab, sidebar, owner }: { dat
           <a className="sync-market-button" href="https://community.louveinvest.com/" target="_blank" rel="noopener noreferrer">Forum Louve Invest <span aria-hidden="true">↗</span></a>
         </>}
         {tab === 'stocks' && <a className="sync-market-button" href="https://www.google.com/finance/portfolio/4f945656-361f-46ac-abdc-72abd01ed02c?tab=insights&window=1M" target="_blank" rel="noopener noreferrer">Google Finance <span aria-hidden="true">↗</span></a>}
-        {tab !== 'simulation' && <PortfolioStatus updatedAt={data.updatedAt} syncing={syncing} onSync={() => void synchronize()} hideSync={tab === 'scpi'} />}
+        {tab !== 'simulation' && <PortfolioStatus updatedAt={data.updatedAt} syncing={syncing} onSync={() => void synchronize()} hideSync={tab === 'scpi'}>
+          <CopyPortfolioContext data={data} market={market} />
+        </PortfolioStatus>}
       </div>
     </div>
     <SyncFeedback message={syncMessage} error={syncError} />

@@ -128,6 +128,22 @@ export function importScpi(data: Portfolio, incoming: ScpiImport): Portfolio {
   return next;
 }
 export function scpiPositions(data: Portfolio) { return (currentSnapshot(data)?.positions ?? []).filter(p => p.category === 'SCPI'); }
+export function scpiSummary(positions: Position[], last?: ScpiImport) {
+  const total = positions.reduce((sum, p) => sum + p.amount, 0);
+  const annual = positions.reduce((sum, p) => sum + p.amount * p.rate / 100, 0);
+  const covered = positions.filter(p => p.amountSource !== 'manual' && last?.positions.some(line => line.id === p.scpiId));
+  const completeGain = covered.length === positions.length && positions.length > 0;
+  const invested = covered.reduce((sum, p) => sum + last!.positions.find(line => line.id === p.scpiId)!.invested, 0);
+  const gain = covered.reduce((sum, p) => sum + p.amount, 0) - invested;
+  const withdrawal = last && completeGain ? last.positions.reduce((sum, line) => sum + line.withdrawalValue, 0) : null;
+  return { total, annual, incompleteIncome: positions.some(p => p.scpiRateUnavailable), completeGain, invested, gain, withdrawal };
+}
+const sectors: Record<string, string> = { business: 'Commerces', health: 'Santé', hotels: 'Hôtels', local: 'Locaux d’activité', logistic: 'Logistique', office: 'Bureaux', residential: 'Résidentiel', diversified: 'Diversifié', forest: 'Forêts', transportation: 'Transports', other: 'Autres' };
+const countries: Record<string, string> = { FRA: 'France', DEU: 'Allemagne', ESP: 'Espagne', GBR: 'Royaume-Uni', IRL: 'Irlande', ITA: 'Italie', NLD: 'Pays-Bas', BEL: 'Belgique', PRT: 'Portugal', POL: 'Pologne', USA: 'États-Unis', CAN: 'Canada', FIN: 'Finlande', LTU: 'Lituanie', SVN: 'Slovénie', LVA: 'Lettonie', CZE: 'Tchéquie', EST: 'Estonie', SVK: 'Slovaquie', AUT: 'Autriche', HUN: 'Hongrie', DNK: 'Danemark', SWE: 'Suède', GRC: 'Grèce', CYP: 'Chypre', LUX: 'Luxembourg', CHE: 'Suisse', other: 'Autres pays' };
+export function scpiAllocationLabel(field: 'sectors' | 'countries', key: string) {
+  const labels = field === 'sectors' ? sectors : countries;
+  return Object.hasOwn(labels, key) ? labels[key] : key;
+}
 export function scpiAllocation(data: Portfolio, field: 'sectors' | 'countries') {
   const facts = latestScpi(data)?.facts ?? [];
   const groups = new Map<string, number>();
