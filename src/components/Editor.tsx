@@ -134,7 +134,16 @@ export default function Editor({ data, onSave, market = { returns: [], statuses:
         <td><select aria-label={`Enveloppe ${i + 1}`} value={p.envelope} onChange={e => updatePosition(i, { envelope: e.target.value })}>{envelopes.map(envelope => <option key={envelope}>{envelope}</option>)}</select></td>
         <td><input aria-label={`Code ${i + 1}`} placeholder="ISIN ou TICKER" value={p.code} onChange={e => updatePosition(i, { code: e.target.value })} /></td>
         <td><input aria-label={`Regroupement ${i + 1}`} placeholder="Facultatif" value={p.group || ''} onChange={e => updatePosition(i, { group: e.target.value })} /></td>
-        <td><input aria-label={`Montant ${i + 1}`} type="number" step="0.01" min="0" readOnly={p.amountSource === 'louve'} value={Number.isFinite(p.amount) ? p.amount : ''} onFocus={() => setFrozenCategoryOrder(positionGroups.map(group => group.category))} onBlur={() => setFrozenCategoryOrder(null)} onChange={e => updatePosition(i, { amount: e.target.value === '' ? NaN : Number(e.target.value), ...(p.category === 'SCPI' ? { amountSource: 'manual' as const, rateSource: 'manual' as const } : {}) })} /></td>
+        <td><input
+          aria-label={`Montant ${i + 1}`} type="number" step="1" min="0" readOnly={p.amountSource === 'louve'}
+          value={Number.isFinite(p.amount) ? Math.round(p.amount) : ''}
+          onFocus={() => setFrozenCategoryOrder(positionGroups.map(group => group.category))}
+          onBlur={() => setFrozenCategoryOrder(null)}
+          onChange={e => updatePosition(i, {
+            amount: Math.round(e.target.valueAsNumber),
+            ...(p.category === 'SCPI' ? { amountSource: 'manual' as const, rateSource: 'manual' as const } : {}),
+          })}
+        /></td>
         <td><input aria-label={`Taux ${i + 1}`} type="number" step="any" readOnly={p.rateSource === 'market' || p.rateSource === 'louve'} title={p.rateSource === 'market' ? 'Dernière performance disponible, ou taux de repli du relevé' : p.rateSource === 'louve' ? 'Taux du dernier import Louve : N−1 en priorité, fiche générale en repli' : 'Taux annuel manuel'} placeholder={p.scpiRateUnavailable ? 'Indisponible' : undefined} value={!p.scpiRateUnavailable && Number.isFinite(currentRates.positions[i]?.rate) ? currentRates.positions[i].rate : ''} onChange={e => updatePosition(i, { rate: e.target.value === '' ? NaN : Number(e.target.value), ...(p.category === 'SCPI' ? { scpiRateUnavailable: false, amountSource: 'manual' as const, rateSource: 'manual' as const } : {}) })} />{p.category === 'SCPI' && <small className="muted">{p.rateSource === 'louve' && latestScpi(data)?.positions.find(l => l.id === p.scpiId)?.rateReference === 'general' ? 'Fiche générale · année non précisée' : p.rateAsOf ? `Référence : ${p.rateAsOf.slice(0, 4)}` : 'Année non renseignée'}</small>}</td>
         <td><select aria-label={`Source ${i + 1}`} value={p.category === 'SCPI' ? scpiSource(p) : p.rateSource || 'manual'} onChange={e => {
           if (p.category === 'SCPI') {
@@ -145,7 +154,10 @@ export default function Editor({ data, onSave, market = { returns: [], statuses:
       </tr>)}</tbody>)}
     </table></div>
     <button type="button" className="text-button" onClick={addPosition}><Plus size={16} />Ajouter un placement</button>
-    {!draft.positions.length && <label className="standalone">Total actuel du portefeuille (sans détail)<input type="number" min="0" step="0.01" value={draft.total} onChange={e => setDraft({ ...draft, total: e.target.value === '' ? NaN : Number(e.target.value) })} /></label>}
+    {!draft.positions.length && <label className="standalone">Total actuel du portefeuille (sans détail)<input
+      type="number" min="0" step="1" value={Number.isFinite(draft.total) ? Math.round(draft.total) : ''}
+      onChange={e => setDraft({ ...draft, total: Math.round(e.target.valueAsNumber) })}
+    /></label>}
     <div className="editor-footer"><strong>Total : {euro(draft.total)}</strong><div className="actions"><button className="button secondary" disabled={busy} onClick={previewFreeze}><LockKeyhole size={16} />Figer le mois en cours</button><button className="button" disabled={busy} onClick={saveCurrentPortfolio}><Save size={16} />{busy ? 'Enregistrement…' : 'Enregistrer mon portefeuille'}</button></div></div></section>
     <dialog ref={freezeDialog} className="panel goals-modal" aria-labelledby="freeze-title" onCancel={e => { if (busy) e.preventDefault(); }}>
       <h2 id="freeze-title">Figer {capturedMonth}</h2>

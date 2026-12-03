@@ -59,7 +59,8 @@ export function selectedBatch(captures, choices, positions, batchId, now = Date.
     if (!Number.isFinite(time) || now - time > 30 * 60_000 || time > now + 60_000) throw new Error('Capture expirée : relis les pages.');
     if (seenSources.has(source) || seenTargets.has(target.id)) throw new Error('Deux lignes ne peuvent pas écraser le même placement.');
     seenSources.add(source); seenTargets.add(target.id);
-    updates.push({ account: row.account, asset: row.asset, cents: row.cents, capturedAt: row.capturedAt,
+    const roundedCents = Math.round(row.cents / 100) * 100;
+    updates.push({ account: row.account, asset: row.asset, cents: roundedCents, capturedAt: row.capturedAt,
       positionId: target.id, code: target.code, envelope: target.envelope });
   }
   if (!updates.length || updates.length > 100) throw new Error('Sélectionne entre 1 et 100 placements.');

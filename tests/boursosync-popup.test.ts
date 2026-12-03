@@ -62,10 +62,11 @@ test('popup : reconnaissance persistée, aucun envoi avant confirmation', async 
     calls++;
     assert.equal(body.operation, 'sync');
     assert.equal(body.payload.updates[0].positionId, 'test');
-    assert.equal(body.payload.updates[0].cents, 12345);
+    assert.equal(body.payload.updates[0].cents, 12300);
     return { ok: true, json: async () => ({ ok: true, count: 1, batchId: body.payload.batchId }) };
   });
   assert.equal(calls, 0);
+  assert.equal(ui.document.querySelector('#rows tr td:nth-child(2)')?.textContent, '123\u00a0€');
   assert.equal(session.choices[`${'b'.repeat(64)}:IE0002XZSHO1`], 'test');
   await ui.events.sync();
   assert.equal(calls, 1);
@@ -241,7 +242,7 @@ test('popup : un titre disparu après relecture est retiré du prochain lot, les
   const ui = await popup(session, async body => {
     updates = body.payload.updates;
     return { ok: true, json: async () => ({ ok: true, count: 1, batchId: body.payload.batchId }) };
-  }, true, { ...bankPage(), rows: [{ ...initial.rows[0], cents: 54321 }] });
+  }, true, { ...bankPage(), rows: [{ ...initial.rows[0], cents: 54350 }] });
   assert.equal(session.captures.length, 2);
   assert.ok(session.captures.some((r: any) => r.account === other.account));
   assert.equal(session.captures.some((r: any) => r.asset === 'FR001400U5Q4'), false);
@@ -249,7 +250,7 @@ test('popup : un titre disparu après relecture est retiré du prochain lot, les
   await ui.events.sync();
   assert.equal(updates.length, 1);
   assert.equal(updates[0].asset, 'IE0002XZSHO1');
-  assert.equal(updates[0].cents, 54321);
+  assert.equal(updates[0].cents, 54400);
 });
 test('popup : compte relu vide retire les captures et désactive l’envoi, sans écriture', async () => {
   const session: Record<string, any> = {};

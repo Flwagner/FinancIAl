@@ -5,7 +5,7 @@ import { matchSources, selectedBatch } from '../shared/matching.mjs';
 const $ = id => document.getElementById(id);
 let captures = [], choices = {}, catalog = null, connection = null, project = null, api = null, busy = false, networkAllowed = false;
 const key = row => `${row.account}:${row.asset}`;
-const euro = cents => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+const euro = cents => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100);
 function status(message) { $('status').textContent = message; }
 async function prepareChoices() {
   for (const suggestion of matchSources(captures, catalog?.positions || [], catalog?.mappings || [], project?.aliases || {})) {

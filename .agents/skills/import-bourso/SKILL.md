@@ -32,6 +32,7 @@ Règles de lecture :
 - Identifier l'enveloppe par le contenu : les produits dont le nom contient « PEA » vont sur le PEA. En cas de doute (deux CTO, compte titres joint, PEA-PME, PER), ne pas importer cette capture et le signaler.
 - Ignorer tout ce qui n'est pas une position : publicité, bouton « Voir plus », « Rechercher des valeurs », tri, navigation, barre d'état du téléphone.
 - Recopier le **montant affiché**, au centime. Ne jamais le recalculer (`quantité × cours` est arrondi et diverge du montant réel).
+- Garder les centimes pour contrôler la capture, puis arrondir chaque montant à l’euro le plus proche pour la saisie dans FinancIAl (`0,50 €` arrondi vers le haut).
 - Contrôler la cohérence : somme des lignes visibles vs total de l'en-tête. Un écart est normal s'il correspond à des espèces ; l'expliquer sans créer de ligne de liquidités. Un écart inexpliqué bloque l'import.
 - Une ligne coupée, floue, chevauchée ou un chiffre ambigu ⇒ ne jamais deviner : ne pas importer cette capture et le signaler.
 - Une capture ne prouve pas l'absence d'une position : la liste peut être scrollée ou partielle, et un support détenu sur un autre courtier n'y figure jamais. **Absent de la capture ≠ vendu ≠ zéro.**
@@ -58,8 +59,8 @@ Lire d'abord `src/lib/market.ts` (catalogue public des instruments : `symbol`, `
 1. Onglet **Saisie des données**. Si le bandeau signale que de nouveaux montants sont disponibles (brouillon obsolète), cliquer **Recharger le brouillon** avant toute saisie ; sinon l'enregistrement est refusé.
 2. Déplier les catégories repliées (boutons `aria-expanded="false"`) : les champs des lignes masquées ne sont pas rendus.
 3. Repérer chaque ligne par la valeur de `input[aria-label="Nom N"]`, puis renseigner `input[aria-label="Montant N"]` avec `fill` (l'index `N` est stable pendant la saisie). La modification recalcule le total automatiquement.
-4. Ne modifier aucun autre champ : **Classe d'actifs**, **Enveloppe**, **Code**, **Regroupement**, **Taux**, **Source**. Ne jamais saisir de code : cela changerait la source du taux. Montants positifs, deux décimales maximum.
-5. Vérifier que `Total : …` égale l'ancien total plus la somme des écarts, puis cliquer **une seule fois** sur « Enregistrer mon portefeuille » et attendre le message « Portefeuille du jour enregistré… ».
+4. Ne modifier aucun autre champ : **Classe d'actifs**, **Enveloppe**, **Code**, **Regroupement**, **Taux**, **Source**. Ne jamais saisir de code : cela changerait la source du taux. Saisir des montants entiers en euros, supérieurs ou égaux à zéro.
+5. Vérifier chaque champ modifié et contrôler que `Total : …` correspond à l'ancien total plus la somme des écarts affichés. Les anciens montants peuvent conserver des centimes masqués : tolérer jusqu’à 0,50 € par champ modifié, arrondi à l’euro supérieur pour tenir compte de l’affichage du total. Puis cliquer **une seule fois** sur « Enregistrer mon portefeuille » et attendre le message « Portefeuille du jour enregistré… ».
 6. En cas d'erreur (conflit de version, validation, réseau) : ne pas réessayer en aveugle. Relire l'état, rapporter, et ne reprendre qu'après avoir compris l'écart.
 7. Ne jamais utiliser « Figer le mois en cours » ni toucher aux objectifs ou aux simulations. L'enregistrement crée le relevé du jour : ne pas antidater.
 
@@ -69,13 +70,13 @@ Une fois l'enregistrement réussi, produire systématiquement le tableau des mon
 
 | Enveloppe | Placement | Avant | Après | Variation |
 |---|---|---:|---:|---:|
-| PEA | … | 1 000,00 € | 1 005,00 € | +0,50 % |
-| CTO | … | 2 000,00 € | 1 980,00 € | −1,00 % |
+| PEA | … | 1 000 € | 1 005 € | +0,50 % |
+| CTO | … | 2 000 € | 1 980 € | −1,00 % |
 
 Règles de présentation :
 
 - Une ligne par montant effectivement modifié, regroupées **PEA puis CTO** ; utiliser le libellé FinancIAl (pas le nom commercial Bourso).
-- Montants en euros, séparateur de milliers, deux décimales : `30 881,29 €`.
+- Montants avant/après en euros entiers, tels qu’affichés dans l’éditeur : `30 881 €`. Garder les centimes pour l’écart espèces issu des captures.
 - Variation = `(après − avant) / avant × 100`, signe explicite (`+`/`−`), deux décimales, virgule française. Afficher `—` si l'ancien montant est nul.
 - Suivre le tableau de trois totaux en puces :
   - **PEA : X € → Y € (+Δ €)** ;
