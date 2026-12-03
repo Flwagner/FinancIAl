@@ -33,7 +33,7 @@ Règles de lecture :
 - Ignorer tout ce qui n'est pas une position : publicité, bouton « Voir plus », « Rechercher des valeurs », tri, navigation, barre d'état du téléphone.
 - Recopier le **montant affiché**, au centime. Ne jamais le recalculer (`quantité × cours` est arrondi et diverge du montant réel).
 - Garder les centimes pour contrôler la capture, puis arrondir chaque montant à l’euro le plus proche pour la saisie dans FinancIAl (`0,50 €` arrondi vers le haut).
-- Contrôler la cohérence : somme des lignes visibles vs total de l'en-tête. Un écart est normal s'il correspond à des espèces ; l'expliquer sans créer de ligne de liquidités. Un écart inexpliqué bloque l'import.
+- Contrôler la cohérence sur les montants arrondis : somme des lignes visibles vs total de l'en-tête (arrondi lui aussi). Un écart est normal s'il correspond à des espèces ; l'expliquer sans créer de ligne de liquidités. Un écart inexpliqué bloque l'import.
 - Une ligne coupée, floue, chevauchée ou un chiffre ambigu ⇒ ne jamais deviner : ne pas importer cette capture et le signaler.
 - Une capture ne prouve pas l'absence d'une position : la liste peut être scrollée ou partielle, et un support détenu sur un autre courtier n'y figure jamais. **Absent de la capture ≠ vendu ≠ zéro.**
 - Si une seule des deux captures est fournie, ne pas importer et le signaler.
@@ -76,7 +76,7 @@ Une fois l'enregistrement réussi, produire systématiquement le tableau des mon
 Règles de présentation :
 
 - Une ligne par montant effectivement modifié, regroupées **PEA puis CTO** ; utiliser le libellé FinancIAl (pas le nom commercial Bourso).
-- Montants avant/après en euros entiers, tels qu’affichés dans l’éditeur : `30 881 €`. Garder les centimes pour l’écart espèces issu des captures.
+- Montants avant/après en euros entiers, tels qu’affichés dans l’éditeur : `30 881 €`. L'écart espèces, les totaux et les variations de total sont eux aussi arrondis à l'entier : aucune somme n'est exprimée au centime.
 - Variation = `(après − avant) / avant × 100`, signe explicite (`+`/`−`), deux décimales, virgule française. Afficher `—` si l'ancien montant est nul.
 - Suivre le tableau de trois totaux en puces :
   - **PEA : X € → Y € (+Δ €)** ;
