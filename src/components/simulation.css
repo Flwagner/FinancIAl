@@ -7,11 +7,6 @@
 .sim-import-capital{display:inline-flex;align-items:center;justify-content:center;padding:2px;border:0;background:transparent;color:var(--lime);border-radius:4px;cursor:pointer}
 .sim-import-capital:hover{background:#293421}
 .sim-import-capital:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
-.sim-strategy-toggle{display:flex;align-items:center;gap:10px;width:100%;border:0;padding:0;background:none;color:var(--text);text-align:left}
-.sim-strategy-toggle>span:first-child{font-family:'Manrope',sans-serif;font-size:16px;font-weight:650;letter-spacing:-.35px}
-.sim-strategy-toggle::before{content:'›';font-family:'Manrope',sans-serif;font-weight:600;font-size:22px;color:var(--lime);line-height:1;transition:transform .15s}
-.sim-strategy-toggle[aria-expanded=true]{margin-bottom:16px}
-.sim-strategy-toggle[aria-expanded=true]::before{transform:rotate(90deg)}
 .sim-final-allocation .distribution{flex-direction:row;align-items:center;justify-content:center;gap:28px}
 .sim-final-allocation .donut{width:230px;flex:0 0 230px}
 .sim-final-allocation .legend{display:flex;flex-direction:column;flex:0 1 260px;min-width:0}

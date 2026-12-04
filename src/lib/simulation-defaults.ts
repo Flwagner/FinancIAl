@@ -1,5 +1,5 @@
 import { livePositions, type MarketData } from './market';
-import { currentSnapshot, type Portfolio } from './portfolio';
+import { currentSnapshot, type Portfolio, type Position } from './portfolio';
 import type { SimulationLine } from './projection';
 
 export type SimulationDefault = Pick<SimulationLine, 'name' | 'growth' | 'income' | 'reinvest' | 'sourcePositionId' | 'sourceCategory' | 'tax' | 'taxableGain'> & {
@@ -24,6 +24,14 @@ export function defaultTaxRate(category: string, envelope: string): number {
   // CTO, direct : plus-value mobilière au PFU 2026 (12,8 % + 18,6 %).
   return 31.4;
 }
+
+export function weightedTaxRate(category: string, held: Pick<Position, 'amount' | 'envelope'>[]): number | null {
+  const amount = held.reduce((sum, p) => sum + p.amount, 0);
+  if (!amount) return null;
+  const weighted = held.reduce((sum, p) => sum + p.amount * defaultTaxRate(category, p.envelope), 0);
+  return Number((weighted / amount).toFixed(2));
+}
+
 // Les cours ajustés incluent déjà les distributions : ne pas les ajouter
 // une deuxième fois. Seules les poches de revenus identifiées sont séparées.
 function rates(category: string, rate: number) {
@@ -51,11 +59,9 @@ export function simulationDefaults(data: Portfolio, market: MarketData) {
     const rate = live.categoryRates[category] ?? (amount ? held.reduce((sum, p) => sum + p.amount * p.rate, 0) / amount : 0);
     // Une catégorie cible reprend le taux effectif pondéré des enveloppes détenues
     // (PEA, PEE, CTO…), pas un CTO par défaut qui surestimerait l’impôt.
-    const tax = amount
-      ? held.reduce((sum, p) => sum + p.amount * defaultTaxRate(p.category, p.envelope), 0) / amount
-      : defaultTaxRate(category, 'Direct');
+    const tax = weightedTaxRate(category, held) ?? defaultTaxRate(category, 'Direct');
     return { name: category, amount, sourceCategory: category, ...rates(category, rate),
-      tax: Number(tax.toFixed(2)), taxableGain: category !== 'SCPI' };
+      tax, taxableGain: category !== 'SCPI' };
   });
   return { positions, categories, warnings: live.warnings };
 }

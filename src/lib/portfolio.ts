@@ -8,7 +8,14 @@ export type Reading = { id: string; date: string; projected: boolean; total: num
 type MonthlySnapshot = { month: string; capturedAt: string; total: number };
 type Goals = { capital: number; annual: number; monthly: number };
 export type AllocationTarget = Record<string, number>;
-export type Portfolio = { readings: Reading[]; goals: Goals; birthDate?: string; simulations?: Scenario[]; simulationHorizon?: number; simulationSettings?: SimulationSettings; allocationTarget?: AllocationTarget; updatedAt?: string; monthlySnapshots?: MonthlySnapshot[]; scpi?: ScpiStore };
+export type PersonalContext = {
+  annualGrossSalary?: number;
+  marginalTaxRate?: number;
+  primaryHomeMortgage?: boolean; // Ancien statut, sans durée restante.
+  primaryHomeMortgageRemainingYears?: number;
+  notes?: string;
+};
+export type Portfolio = { readings: Reading[]; goals: Goals; birthDate?: string; personalContext?: PersonalContext; simulations?: Scenario[]; simulationHorizon?: number; simulationSettings?: SimulationSettings; allocationTarget?: AllocationTarget; updatedAt?: string; monthlySnapshots?: MonthlySnapshot[]; scpi?: ScpiStore };
 export function normalizeGoals(goals: Goals): Goals {
   return { ...goals, monthly: goals.annual / 12 };
 }
@@ -148,6 +155,27 @@ export function validatePortfolio(data: Portfolio) {
   }
   if (data.birthDate !== undefined && ageOnDate(data.birthDate, localCalendarDate()) === null) {
     throw new Error('La date de naissance doit être une date valide, non future, au format AAAA-MM-JJ.');
+  }
+  if (data.personalContext !== undefined) {
+    if (!data.personalContext || typeof data.personalContext !== 'object' || Array.isArray(data.personalContext)) {
+      throw new Error('Le contexte personnel est invalide.');
+    }
+    const { annualGrossSalary, marginalTaxRate, primaryHomeMortgage, primaryHomeMortgageRemainingYears, notes } = data.personalContext;
+    if (annualGrossSalary !== undefined && (!Number.isSafeInteger(annualGrossSalary) || annualGrossSalary < 0)) {
+      throw new Error('Le salaire annuel brut doit être un montant positif ou nul, en euros entiers.');
+    }
+    if (marginalTaxRate !== undefined && (!Number.isFinite(marginalTaxRate) || marginalTaxRate < 0 || marginalTaxRate > 100)) {
+      throw new Error('La tranche marginale d’imposition doit être comprise entre 0 et 100 %.');
+    }
+    if (primaryHomeMortgage !== undefined && typeof primaryHomeMortgage !== 'boolean') {
+      throw new Error('Le statut du crédit immobilier est invalide.');
+    }
+    if (primaryHomeMortgageRemainingYears !== undefined && (!Number.isSafeInteger(primaryHomeMortgageRemainingYears) || primaryHomeMortgageRemainingYears < 0)) {
+      throw new Error('La durée restante du crédit immobilier doit être un nombre entier d’années positif ou nul.');
+    }
+    if (notes !== undefined && typeof notes !== 'string') {
+      throw new Error('Les notes de contexte doivent être du texte.');
+    }
   }
   if (data.allocationTarget !== undefined) validateAllocationTarget(data.allocationTarget);
   if (data.scpi) validateScpiStore(data.scpi);

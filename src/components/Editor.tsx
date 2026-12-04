@@ -1,12 +1,15 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Save, Trash2, Check, ChevronDown, ChevronRight, LockKeyhole } from 'lucide-react';
-import { categories, currentSnapshot, euro, freezeCurrentMonth, monthlyReadings, saveCurrentReading, summarize, validatePortfolio, type Portfolio, type Reading, type Position } from '@/lib/portfolio';
+import { categories, currentSnapshot, euro, freezeCurrentMonth, monthlyReadings, percent, saveCurrentReading, summarize, validatePortfolio, type PersonalContext, type Portfolio, type Reading, type Position } from '@/lib/portfolio';
 import { isKnownMarketCode, livePositions, type MarketData } from '@/lib/market';
 import { errorMessage } from '@/lib/errors';
 import { readingsFingerprint } from '@/lib/portfolio-save';
 import { latestScpi, scpiSource, setScpiSource } from '@/lib/scpi';
 const collapsedCategoriesKey = 'financial:editor:collapsed-categories';
+const personalContextOpenKey = 'financial:editor:personal-context-open';
+const marginalTaxRates = [0, 11, 30, 41, 45];
+const maxMortgageYears = 30;
 const today = () => {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -14,6 +17,15 @@ const today = () => {
 const blank = (positions: Position[] = []): Reading => ({ id: crypto.randomUUID(), date: today(), projected: false, total: summarize(positions).total, positions: structuredClone(positions).map(p => p.category === 'SCPI' && p.scpiId ? { ...p, amountSource: scpiSource(p), rateSource: scpiSource(p) } : p) });
 export default function Editor({ data, onSave, market = { returns: [], statuses: [] } }: { data: Portfolio; onSave: (data: Portfolio) => Promise<Portfolio | void>; market?: MarketData }) {
   const latest = currentSnapshot(data);
+  const context = data.personalContext;
+  const [personalContextOpen, setPersonalContextOpen] = useState(true);
+  const savedMarginalTaxRate = context?.marginalTaxRate;
+  const [draftMortgageYears, setDraftMortgageYears] = useState<number>();
+  const savedMortgageYears = context?.primaryHomeMortgageRemainingYears ?? (context?.primaryHomeMortgage === true ? undefined : 0);
+  const mortgageYears = draftMortgageYears ?? savedMortgageYears;
+  const mortgageSliderValue = Math.min(mortgageYears ?? 0, maxMortgageYears);
+  const mortgageSliderLabel = mortgageSliderValue === 0 ? '0 an — Aucun crédit en cours'
+    : mortgageSliderValue === 1 ? '1 an' : `${mortgageSliderValue} ans`;
   const [draft, setDraft] = useState<Reading>(() => ({ ...blank(latest?.positions), categoryRates: latest?.categoryRates }));
   const draftSource = useRef(readingsFingerprint(data.readings));
   const staleDraft = draftSource.current !== readingsFingerprint(data.readings);
@@ -27,6 +39,8 @@ export default function Editor({ data, onSave, market = { returns: [], statuses:
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(() => new Set());
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   useEffect(() => {
+    try { setPersonalContextOpen(localStorage.getItem(personalContextOpenKey) !== 'false'); }
+    catch { /* Le bloc reste ouvert par défaut si le stockage local est bloqué. */ }
     try {
       const stored: unknown = JSON.parse(localStorage.getItem(collapsedCategoriesKey) ?? '[]');
       if (Array.isArray(stored) && stored.every(category => typeof category === 'string')) {
@@ -43,6 +57,12 @@ export default function Editor({ data, onSave, market = { returns: [], statuses:
   }, [collapsedCategories, preferencesLoaded]);
   const [newPositionId, setNewPositionId] = useState<string | null>(null);
   const [frozenCategoryOrder, setFrozenCategoryOrder] = useState<string[] | null>(null);
+  function togglePersonalContext() {
+    const next = !personalContextOpen;
+    setPersonalContextOpen(next);
+    try { localStorage.setItem(personalContextOpenKey, String(next)); }
+    catch { /* Le bloc reste repliable si le stockage local est bloqué. */ }
+  }
   function addPosition() {
     const id = crypto.randomUUID();
     setNewPositionId(id);
@@ -87,10 +107,31 @@ export default function Editor({ data, onSave, market = { returns: [], statuses:
     try {
       validatePortfolio(next);
       const saved = await onSave(next);
-      draftSource.current = readingsFingerprint((saved ?? next).readings);
+      if (!staleDraft) draftSource.current = readingsFingerprint((saved ?? next).readings);
       setMessage(success);
       return true;
     } catch (e) { setError(errorMessage(e)); return false; } finally { setBusy(false); }
+  }
+  function savePersonalContext(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    const salary = fields.get('annualGrossSalary');
+    const taxRate = fields.get('marginalTaxRate');
+    const notes = String(fields.get('notes') ?? '');
+    const context: PersonalContext = {
+      annualGrossSalary: salary ? Number(salary) : undefined,
+      marginalTaxRate: taxRate ? Number(taxRate) : undefined,
+      primaryHomeMortgageRemainingYears: mortgageYears,
+      primaryHomeMortgage: mortgageYears === undefined ? true : undefined,
+      notes: notes.trim() ? notes : undefined,
+    };
+    const next = {
+      ...data,
+      birthDate: String(fields.get('birthDate') ?? '') || undefined,
+      personalContext: Object.values(context).some(value => value !== undefined) ? context : undefined,
+    };
+    void persist(next, 'Contexte personnel enregistré.');
   }
   function saveCurrentPortfolio() {
     if (staleDraft) { setError('Les relevés ont changé depuis le début de ta saisie. Recharge le brouillon avant de sauvegarder.'); return; }
@@ -121,6 +162,41 @@ export default function Editor({ data, onSave, market = { returns: [], statuses:
         setDraft({ ...blank(current?.positions), categoryRates: current?.categoryRates });
         draftSource.current = readingsFingerprint(data.readings); setError(''); setMessage('Brouillon rechargé.');
       }}>Recharger le brouillon</button></div>}
+    <section className="panel editor personal-context-editor" aria-labelledby="personal-context-title">
+      <h2 id="personal-context-title" className="personal-context-title">
+        <button type="button" className="panel-toggle" aria-expanded={personalContextOpen}
+          aria-controls="personal-context-content" onClick={togglePersonalContext}><span>Contexte personnel</span></button>
+      </h2>
+      <form id="personal-context-content" hidden={!personalContextOpen} onSubmit={savePersonalContext}>
+        <p className="muted personal-context-description">Les champs renseignés enrichissent le Markdown de « Copier le contexte ». Seul ton âge est exporté à partir de ta date de naissance.</p>
+        <div className="form-grid">
+          <label>Date de naissance<input type="date" name="birthDate" max={today()} defaultValue={data.birthDate} /></label>
+          <label>Salaire annuel brut (€)<input type="number" name="annualGrossSalary" min="0" step="1" defaultValue={context?.annualGrossSalary} /></label>
+          <label>Tranche marginale d’imposition (TMI)
+            <select name="marginalTaxRate" defaultValue={savedMarginalTaxRate ?? ''}>
+              <option value="">Non renseignée</option>
+              {marginalTaxRates.map(rate => <option key={rate} value={rate}>{percent(rate)}</option>)}
+              {savedMarginalTaxRate !== undefined && !marginalTaxRates.includes(savedMarginalTaxRate) &&
+                <option value={savedMarginalTaxRate}>{percent(savedMarginalTaxRate)} (valeur enregistrée)</option>}
+            </select>
+          </label>
+          <div className="personal-context-mortgage">
+            <label htmlFor="mortgage-years">Durée restante du crédit immobilier sur la résidence principale</label>
+            <input id="mortgage-years" type="range" min="0" max={maxMortgageYears} step="1"
+              value={mortgageSliderValue} aria-valuetext={mortgageSliderLabel}
+              onChange={event => setDraftMortgageYears(event.target.valueAsNumber)} />
+            <output htmlFor="mortgage-years">
+              {mortgageYears === undefined ? 'Crédit en cours, durée non renseignée'
+                : mortgageYears > maxMortgageYears ? `${mortgageYears} ans (durée enregistrée)` : mortgageSliderLabel}
+            </output>
+          </div>
+          <label className="personal-context-notes">Notes de contexte
+            <textarea name="notes" rows={4} defaultValue={context?.notes} placeholder="Par exemple : Nous sommes une famille de quatre avec deux enfants. Je travaille à 80 %." />
+          </label>
+        </div>
+        <button className="button" disabled={busy}><Save size={16} />Enregistrer le contexte personnel</button>
+      </form>
+    </section>
     <section className="panel editor">
     <p className="muted">Saisir un ISIN ou un code de cotation reconnu active le suivi marché. Le cours ajusté Yahoo est une approximation de rendement avec distributions réinvesties, dépendante de la qualité de la source. Si ses données manquent, le taux du relevé est conservé avec un avertissement.</p>
     {notices.length > 0 && <div className="notice"><ul>{notices.map(w => <li key={w}>{w}</li>)}</ul></div>}
