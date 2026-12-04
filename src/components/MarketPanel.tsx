@@ -23,9 +23,20 @@ export default function MarketPanel({ data, onSave, tab, sidebar, owner }: { dat
   const [syncMessage, setSyncMessage] = useState('');
   const [syncError, setSyncError] = useState(false);
   const [goalsRequest, setGoalsRequest] = useState(0);
+  const [mobile, setMobile] = useState(false);
   const [simulationActions, setSimulationActions] = useState<HTMLDivElement | null>(null);
   const syncLock = useRef(false);
   const revision = useRef(0);
+  useEffect(() => {
+    const viewport = window.matchMedia('(max-width: 640px)');
+    const update = () => setMobile(viewport.matches);
+    update();
+    viewport.addEventListener('change', update);
+    return () => viewport.removeEventListener('change', update);
+  }, []);
+  useEffect(() => {
+    if (tab !== 'dashboard') setGoalsRequest(0);
+  }, [tab]);
   useEffect(() => {
     let active = true;
     async function update() {
@@ -61,6 +72,8 @@ export default function MarketPanel({ data, onSave, tab, sidebar, owner }: { dat
     await onSave(saved);
     return saved;
   }
+  const goals = <SidebarGoals data={data} market={market} openRequest={goalsRequest} onSave={async next => { await save(next); }} />;
+  const inlineGoals = tab === 'editor' && mobile;
   return <>
     <div className="page-heading portfolio-heading">
       <h1>{tab === 'dashboard' ? 'Mon patrimoine' : tab === 'stocks' ? 'Portefeuille boursier' : tab === 'scpi' ? 'Portefeuille SCPI' : tab === 'simulation' ? 'Simulation' : 'Mon portefeuille'}<span>.</span></h1>
@@ -78,8 +91,9 @@ export default function MarketPanel({ data, onSave, tab, sidebar, owner }: { dat
     </div>
     <SyncFeedback message={syncMessage} error={syncError} />
     {scpiPositions(data).some(p => p.scpiRateUnavailable) && <p className="notice" role="status">Certains taux SCPI sont indisponibles : les estimations de revenus et de rendement sont incomplètes.</p>}
-    {sidebar && createPortal(<div className={tab === 'editor' ? undefined : 'goals-desktop-only'}><SidebarGoals data={data} market={market} openRequest={goalsRequest} onSave={async next => { await save(next); }} /></div>, sidebar)}
+    {sidebar && !inlineGoals && createPortal(<div className="goals-desktop-only">{goals}</div>, sidebar)}
     {tab === 'editor' && <div className="market-toolbar"><PushNotifications /></div>}
+    {inlineGoals && <div className="editor-goals">{goals}</div>}
     {tab === 'dashboard' ? <Dashboard data={data} market={market} onEditAllocation={() => setGoalsRequest(value => value + 1)} /> : tab === 'stocks' ? <StockPortfolio data={data} market={market} /> : tab === 'scpi' ? <ScpiPortfolio data={data} onSave={onSave} /> : tab === 'simulation' ? market.loading ? <section className="panel empty">Chargement des taux du portefeuille…</section> : <Simulation data={data} market={market} owner={owner} onSave={onSave} actions={simulationActions} /> : <Editor data={data} onSave={save} market={market} />}
     {tab !== 'scpi' && tab !== 'simulation' && <div className={`market-toolbar${tab === 'dashboard' ? ' market-toolbar-dashboard' : ''}`}><span>{tab === 'stocks' ? 'Marché · Yahoo Finance · cours de clôture ajustés · sans conversion EUR' : 'Marché · Yahoo Finance · performance sur 365 jours, distributions réinvesties · sans conversion EUR'}</span></div>}
   </>;

@@ -13,11 +13,21 @@
 @keyframes market-sync-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.sync-market-button[aria-busy="true"] .sync-market-icon{animation:none}}
 @media(max-width:1000px){.portfolio-heading{flex-wrap:wrap}.portfolio-status{justify-content:flex-start}}
-@media(max-width:640px){.portfolio-heading{align-items:flex-start;flex-direction:column}.portfolio-heading-actions{flex-wrap:nowrap;justify-content:flex-start;gap:8px;width:100%;max-width:100%;overflow-x:auto;scrollbar-width:none}.portfolio-heading-actions::-webkit-scrollbar{display:none}.portfolio-heading-actions>*{flex:0 0 auto;white-space:nowrap}.portfolio-status{display:contents}.portfolio-status .date-chip,.sync-market-button{font-size:10px;padding:9px 11px}.sync-market-label-full{display:none}.sync-market-label-short{display:inline}.date-chip-label{display:none}.date-chip-short{display:inline}}
-@media(max-width:380px){.portfolio-heading-actions{gap:4px}.portfolio-status .date-chip,.sync-market-button{font-size:10px;padding:7px 7px}.portfolio-heading-actions>a.sync-market-button span[aria-hidden="true"]{display:none}}
-@media(max-width:340px){.portfolio-status .date-chip,.sync-market-button{padding:6px 6px}}
+@media(max-width:640px){
+  .portfolio-heading{align-items:flex-start;flex-direction:column}
+  .portfolio-heading-actions{gap:8px;width:100%}
+  .portfolio-status{justify-content:flex-end;flex:0 0 100%;min-width:0;gap:8px}
+  .portfolio-status .date-chip,.sync-market-button{font-size:10px;padding:9px 11px}
+  .sync-market-label-full,.date-chip-label{display:none}
+  .sync-market-label-short,.date-chip-short{display:inline}
+}
+@media(max-width:380px){.portfolio-heading-actions,.portfolio-status{gap:4px}.portfolio-status .date-chip,.sync-market-button{font-size:10px;padding:7px 7px}.portfolio-heading-actions>a.sync-market-button span[aria-hidden="true"]{display:none}}
 .context-copy-button{display:inline-flex;align-items:center;gap:6px}
 .portfolio-status .context-copy-button{flex-shrink:0;white-space:nowrap}
+@media(max-width:350px){
+  .portfolio-status{gap:2px}
+  .portfolio-status .date-chip,.portfolio-status .sync-market-button{padding-inline:3px;gap:4px}
+}
 .context-copy-announcement{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .context-copy-dialog{position:fixed;inset:0;margin:auto;width:min(42rem,calc(100% - 2rem));max-height:calc(100% - 2rem);white-space:normal;color:inherit}
 .context-copy-dialog::backdrop{background:#0009}
