@@ -19,6 +19,36 @@ L'enveloppe **CTO de FinancIAl n'est pas exclusivement BoursoBank** : certains s
 
 Cas connu : le **JPM Nasdaq Equity Premium Income (JEQP, IE000U9J8HX9)** est détenu sur le CTO **Trade Republic**, saisi manuellement. Son absence des captures Bourso est normale.
 
+## 0. Chemin rapide (à suivre par défaut)
+
+L'import complet tient en **~11 appels**. Toute étape qui sort de ce plan doit avoir une raison explicite.
+
+1. **Port** (1 appel shell) — identifier le serveur par son `<title>`, pas par le port supposé :
+
+   ```sh
+   for p in 3000 3001 3002; do printf '%s ' "$p"; curl -s -m 2 "http://localhost:$p/" | grep -o '<title>[^<]*' | cut -c8-; done
+   ```
+
+   Attendu : `FinancIAl — Mon patrimoine`. Le port 3000 peut servir un autre projet (ex. Chronodrive MCP) et répondre `200` : ne jamais s'y fier sans le titre.
+
+2. `browser_navigate` vers `http://localhost:<port>/#settings`.
+3. `browser_evaluate` avec le snippet **A** (§6) → lignes, total, date, catégories repliées. Si `rows` est vide, l'application affiche l'écran de connexion : se connecter une fois (§2.1) puis relancer le snippet ; ne jamais réessayer en boucle.
+4. `browser_fill_form` avec un seul appel pour tous les montants modifiés.
+5. `browser_evaluate` **A** à nouveau → relire les valeurs, recalculer le total attendu.
+6. `browser_click` sur `button:has-text("Enregistrer mon portefeuille")` (une seule fois).
+7. `browser_evaluate` sur `[role=status]` → message de succès.
+8. `browser_navigate` vers `/` puis snippet **C** → Vue d'ensemble.
+9. `browser_navigate` vers `/#actions` puis snippet **D** → Portefeuille boursier.
+10. `browser_take_screenshot` (`.playwright-mcp/…png`, `scale: "css"`).
+
+Gains à ne pas gâcher :
+
+- **Ne jamais faire de `browser_snapshot` complet de `#settings`** : la page rend ~25 lignes × 9 champs, soit plusieurs milliers de lignes de YAML. Les snippets A/C/D rendent la même information en une trentaine de lignes.
+- **Naviguer par URL (`#settings`, `#actions`) plutôt que par clic** : un rechargement complet suffit et les refs `eNN` ne sont jamais périmés.
+- **Un seul `browser_fill_form`** pour tous les champs.
+- **Aucun `fill` sur une ligne inchangée** : un `fill` à valeur identique fait croire à une modification et fausse la lecture des écarts.
+- Pas besoin de `src/lib/market.ts` ni de recherche ISIN en ligne quand le code est déjà connu (§2, tableau de correspondance).
+
 ## 1. Lire les captures
 
 Pour chaque capture (PEA et CTO), relever :
@@ -40,29 +70,41 @@ Règles de lecture :
 
 ## 2. Rapprocher avec le portefeuille
 
-Lire d'abord `src/lib/market.ts` (catalogue public des instruments : `symbol`, `code`, `isin`, `name`) pour faire le pont entre un nom Boursorama et un code FinancIAl.
+1. Ouvrir l'application via le MCP **Playwright** uniquement, sur le port identifié au §0, avec la session existante (ne pas ressaisir d'identifiants si le compte est déjà visible). Si l'écran de connexion s'affiche, les identifiants sont dans `.env.local` (`FINANCIAL_LOGIN`, `FINANCIAL_PASSWORD`) : ne jamais les afficher ni les recopier ailleurs.
+2. Onglet **Saisie des données** (`#settings`) : toutes les lignes sont présentes, y compris SCPI, Livret A, obligations, or et crypto. Snippet **A** (§6).
+3. Rapprocher **par enveloppe + identité du produit** (Nom + Code/ISIN), jamais par le montant ni par l'index `N` (qui change d'une session à l'autre). Le tableau ci-dessous couvre le cas courant ; il vaut contrôle croisé du `Code` renvoyé par le snippet A :
 
-1. Ouvrir l'application via le MCP **Playwright** uniquement, sur l'URL locale servie par `npm run dev` (3000 par défaut, ou le port déjà actif), avec la session existante.
-2. Onglet **Saisie des données** (`#settings`) : toutes les lignes sont présentes, y compris SCPI, Livret A, obligations, or et crypto. Relever pour chacune `Nom N`, `Classe d’actifs`, `Enveloppe`, `Code`, `Montant`.
-3. Rapprocher **par enveloppe + identité du produit**, jamais par le montant seul :
-   - Le libellé FinancIAl est souvent plus court que le nom commercial complet. Résoudre le `code` FinancIAl (ISIN ou ticker) via `marketInstruments` et comparer le nom de l'instrument au nom Boursorama ; à défaut, rechercher publiquement l'ISIN du produit.
-   - Une ligne Boursorama correspond à une seule ligne FinancIAl, dans la **même enveloppe**. Aucun repli CTO → Direct, aucune correspondance par classe d'actifs.
-   - Le regroupement d'affichage « ETF Monde » de la vue Portefeuille boursier fusionne deux positions distinctes : ne jamais affecter le total groupé à une seule ligne. Dans l'éditeur, chaque support reste séparé.
-   - Ne pas confondre : Bitcoin (ETP en CTO) avec Crypto, l'ETP or avec un autre produit or, les obligations CTO avec des Actions, un même produit détenu sur deux enveloppes.
+   | Capture Boursorama | Ligne FinancIAl (Nom) | Enveloppe | Code attendu |
+   |---|---|---|---|
+   | AMUNDI PEA ASIE EMERGENTE … | ETF Asie | PEA | FR0013412012 |
+   | AMUNDI PEA EMERGENT … ESG TRANSITION | ETF Emerging | PEA | FR0013412020 |
+   | AMUNDI PEA MONDE MSCI WORLD … | DCAM | PEA | FR001400U5Q4 |
+   | AMUNDI PEA MSCI EUROPE … | ETF Europe | PEA | FR0013412038 |
+   | ISHARES MSCI WORLD SWAP PEA … | WPEA | PEA | IE0002XZSHO1 |
+   | COINSHARES BITCOIN ETF | Bitcoin | CTO | GB00BLD4ZL17 |
+   | GOLD/SGE OPEN | Or | CTO | FRSGE001BQW9 |
+   | ISHARES CORE GLOBAL AGGREGATE BOND … | Obligations | CTO | IE00BDBRDM35 |
+   | *(absent des captures)* JEQP | JEQP | CTO | IE000U9J8HX9 — Trade Republic, hors périmètre |
+
+   Si un `Code` ne correspond pas au tableau (produit remplacé, nouvelle ligne), lire `src/lib/market.ts` (`symbol`, `code`, `isin`, `name`) ou rechercher l'ISIN publiquement, puis signaler l'écart. Ne jamais saisir de code dans l'éditeur pour « réparer » une correspondance.
 4. Ambiguïté (deux candidats, nom trop proche, produit présent dans plusieurs enveloppes) ⇒ ne pas deviner : laisser la ligne de côté et la signaler dans le compte rendu.
 5. Ligne Boursorama sans équivalent FinancIAl ⇒ ne pas créer de placement de sa propre initiative ; la signaler avec son montant sans la créer.
 6. Ligne FinancIAl absente de la capture ⇒ vérifier d'abord s'il s'agit d'un support d'un autre courtier (CTO Trade Republic, saisi à la main) : dans ce cas, elle reste hors périmètre et n'est pas touchée. Sinon, ne jamais la mettre à zéro ni la supprimer ; la signaler.
 7. Deux lignes Boursorama pour un même placement ⇒ ne pas additionner de sa propre initiative ; signaler le cas.
+8. Ne pas confondre : Bitcoin (ETP en CTO) avec Crypto, l'ETP or avec un autre produit or, les obligations CTO avec des Actions. Le regroupement d'affichage « ETF Monde » de la vue Portefeuille boursier fusionne deux positions distinctes (WPEA + DCAM) : ne jamais affecter le total groupé à une seule ligne.
 
 ## 3. Écriture via l'interface
 
-1. Onglet **Saisie des données**. Si le bandeau signale que de nouveaux montants sont disponibles (brouillon obsolète), cliquer **Recharger le brouillon** avant toute saisie ; sinon l'enregistrement est refusé.
-2. Déplier les catégories repliées (boutons `aria-expanded="false"`) : les champs des lignes masquées ne sont pas rendus.
-3. Repérer chaque ligne par la valeur de `input[aria-label="Nom N"]`, puis renseigner `input[aria-label="Montant N"]` avec `fill` (l'index `N` est stable pendant la saisie). La modification recalcule le total automatiquement.
-4. Ne modifier aucun autre champ : **Classe d'actifs**, **Enveloppe**, **Code**, **Regroupement**, **Taux**, **Source**. Ne jamais saisir de code : cela changerait la source du taux. Saisir des montants entiers en euros, supérieurs ou égaux à zéro.
-5. Vérifier chaque champ modifié et contrôler que `Total : …` correspond à l'ancien total plus la somme des écarts affichés. Les anciens montants peuvent conserver des centimes masqués : tolérer jusqu’à 0,50 € par champ modifié, arrondi à l’euro supérieur pour tenir compte de l’affichage du total. Puis cliquer **une seule fois** sur « Enregistrer mon portefeuille » et attendre le message « Portefeuille du jour enregistré… ».
-6. En cas d'erreur (conflit de version, validation, réseau) : ne pas réessayer en aveugle. Relire l'état, rapporter, et ne reprendre qu'après avoir compris l'écart.
-7. Ne jamais utiliser « Figer le mois en cours » ni toucher aux objectifs ou aux simulations. L'enregistrement crée le relevé du jour : ne pas antidater.
+1. Onglet **Saisie des données**. Si le snippet A renvoie `draftBanner: true` (brouillon obsolète), cliquer **Recharger le brouillon** avant toute saisie ; sinon l'enregistrement est refusé.
+2. Si le snippet A liste des catégories dans `collapsed`, les déplier (clic sur le bouton de la catégorie) : les champs des lignes masquées ne sont pas rendus. Sinon, toutes les catégories sont déjà ouvertes.
+3. Renseigner les montants avec **un seul** `browser_fill_form`, une entrée par ligne modifiée, `target: 'input[aria-label="Montant N"]'`, `type: 'textbox'`, valeur entière en euros (chaîne, sans séparateur). L'index `N` est stable pendant la saisie et la modification recalcule le total automatiquement.
+4. Ne modifier aucun autre champ : **Catégorie** (colonne « Classe d’actifs »), **Enveloppe**, **Code**, **Regroupement**, **Taux**, **Source**. Ne jamais saisir de code : cela changerait la source du taux.
+5. Relancer le snippet **A** et contrôler :
+   - chaque `montant` relu correspond à la valeur saisie ;
+   - `total` = ancien total + Σ(nouveau − ancien) des lignes touchées, à l'arrondi près (les anciens montants peuvent garder des centimes masqués : tolérer 0,50 € par champ modifié, arrondi à l'euro supérieur).
+6. Cliquer **une seule fois** sur `button:has-text("Enregistrer mon portefeuille")`, puis lire `[role=status]` : attendu « Portefeuille du jour enregistré. Les montants mensuels figés sont conservés. ».
+7. En cas d'erreur (conflit de version, validation, réseau) : ne pas réessayer en aveugle. Relire l'état, rapporter, et ne reprendre qu'après avoir compris l'écart.
+8. Ne jamais utiliser « Figer le mois en cours » ni toucher aux objectifs ou aux simulations. L'enregistrement crée le relevé du jour : ne pas antidater.
 
 ## 4. Tableau récapitulatif après enregistrement
 
@@ -87,10 +129,103 @@ Règles de présentation :
 
 ## 5. Vérification
 
-1. Recharger l'application par une navigation complète (un simple changement de fragment ne recharge pas).
-2. Contrôler dans **Vue d'ensemble** (Or, Bitcoin, Obligations, Actions) et dans **Portefeuille boursier** (PEA/CTO ; le regroupement « ETF Monde » peut masquer la séparation de ses composants).
-3. Relever les valeurs réellement affichées avec Playwright et joindre une capture. Sans rechargement vérifié, ne pas annoncer un succès.
-4. Produire le tableau de la section 4 avec la date du relevé, l'écart espèces, les lignes hors périmètre et la mention de persistance après rechargement.
+1. `browser_navigate` vers `/` (navigation complète : un simple changement de fragment ne recharge pas), puis snippet **C**.
+2. `browser_navigate` vers `/#actions`, puis snippet **D** (PEA/CTO ; le regroupement « ETF Monde » masque la séparation de ses composants, vérifier que sa tuile vaut bien WPEA + DCAM).
+3. Contrôler : total du patrimoine, total Actions, tuile « ETF Monde », poids Or / Bitcoin / Obligations, et cohérence avec le tableau du §4.
+4. Joindre une capture (`browser_take_screenshot`, `scale: "css"`, fichier sous `.playwright-mcp/`, déjà ignoré par git). Sans rechargement vérifié, ne pas annoncer un succès.
+5. Produire le tableau de la section 4 avec la date du relevé, l'écart espèces, les lignes hors périmètre et la mention de persistance après rechargement.
+
+## 6. Contrat DOM et snippets (MCP Playwright)
+
+### Contrat DOM de l'éditeur (`#settings`)
+
+| Élément | Sélecteur / libellé |
+|---|---|
+| Nom | `input[aria-label="Nom N"]` |
+| Classe d’actifs | `select[aria-label="Catégorie N"]` (le libellé du champ est « Catégorie », pas « Classe d’actifs ») |
+| Enveloppe | `select[aria-label="Enveloppe N"]` |
+| Code | `input[aria-label="Code N"]` |
+| Regroupement | `input[aria-label="Regroupement N"]` |
+| Montant | `input[aria-label="Montant N"]` (spinbutton) |
+| Taux / Source | `input[aria-label="Taux N"]` / `select[aria-label="Source N"]` |
+| Total | texte `Total : 247 847 €` (espaces fines) |
+| Date du relevé | texte `Montants au JJ/MM/AAAA` |
+| Enregistrer | bouton accessible « Enregistrer mon portefeuille » |
+| Succès | `[role=status]` → « Portefeuille du jour enregistré… » |
+
+### Snippet A — lire l'éditeur (1 appel, après `browser_navigate` sur `#settings`)
+
+```js
+async () => {
+  for (let i = 0; i < 60; i++) {
+    if (document.querySelector('input[aria-label^="Nom "]')) break;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  const val = (label, n) => {
+    const el = document.querySelector('input[aria-label="' + label + ' ' + n + '"], select[aria-label="' + label + ' ' + n + '"]');
+    return el ? el.value : null;
+  };
+  const rows = [...document.querySelectorAll('input[aria-label^="Nom "]')].map(inp => {
+    const n = inp.getAttribute('aria-label').replace(/\D+/g, '');
+    return { n: +n, nom: inp.value, cat: val('Catégorie', n), env: val('Enveloppe', n), code: val('Code', n), montant: val('Montant', n) };
+  }).sort((a, b) => a.n - b.n);
+  const text = document.body.innerText;
+  return {
+    rows,
+    total: (text.match(/Total\s*:[^\n]*/) || [])[0] || null,
+    date: (text.match(/Montants au\s*\n?\s*(\d{2}\/\d{2}\/\d{4})/) || [])[1] || null,
+    draftBanner: /Recharger le brouillon/.test(text),
+    collapsed: [...document.querySelectorAll('button[aria-expanded="false"]')].map(b => b.innerText.replace(/\n/g, ' ').trim()),
+  };
+}
+```
+
+Le snippet est idempotent : le relancer après `browser_fill_form` sert de contrôle (§3.5).
+
+### Snippet C — Vue d'ensemble (après `browser_navigate` sur `/`)
+
+```js
+async () => {
+  for (let i = 0; i < 60; i++) {
+    if (/Patrimoine actuel/.test(document.body.innerText)) break;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  const lines = document.body.innerText.split('\n').map(s => s.trim()).filter(Boolean);
+  const next = (label) => { const i = lines.indexOf(label); return i >= 0 ? lines[i + 1] : null; };
+  return {
+    metrics: ['Patrimoine actuel', 'Rendement global annualisé', 'Gain annuel estimé', 'Équivalent mensuel'].map(k => [k, next(k)]),
+    allocation: [...document.querySelectorAll('.legend')].map(e => e.innerText.replace(/\n/g, ' | ')),
+    focusActions: (document.body.innerText.match(/Focus actions\n([^\n]*)/) || [])[1] || null,
+    date: (document.body.innerText.match(/Montants au\s*(\d{2}\/\d{2}\/\d{4})/) || [])[1] || null,
+  };
+}
+```
+
+### Snippet D — Portefeuille boursier (après `browser_navigate` sur `/#actions`)
+
+```js
+async () => {
+  for (let i = 0; i < 60; i++) {
+    if (document.querySelector('.stock-tile')) break;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  return {
+    total: (document.body.innerText.match(/Montant détenu[^\n]*\n?([^\n]*)/) || [])[1] || null,
+    tiles: [...document.querySelectorAll('.stock-tile')].map(e => e.innerText.replace(/\n/g, ' | ')),
+    lines: [...document.querySelectorAll('.stock-table tbody tr')].map(tr =>
+      [...tr.querySelectorAll('td')].slice(0, 3).map(td => td.innerText.replace(/\n/g, ' ').trim()).join(' · ')),
+  };
+}
+```
+
+### Pièges d'outils (vérifiés)
+
+- `browser_click` exige `target` (ref `eNN` **ou** sélecteur CSS/Playwright) ; `element` seul est refusé.
+- `browser_click` accepte un sélecteur, ex. `button:has-text("Enregistrer mon portefeuille")` : pas besoin de snapshot pour cliquer.
+- `browser_evaluate` exécute la fonction **dans la page** : `setTimeout` y est disponible, et une fonction `async` est attendue (Playwright résout la promesse). En revanche, dans le script Code Mode de l'hôte, `setTimeout` n'existe pas.
+- Les refs `eNN` périment à chaque navigation/rechargement : toujours re-snapshoter, ou préférer les sélecteurs.
+- `browser_take_screenshot` exige `scale` ; le fichier doit être écrit sous une racine autorisée (le dépôt) — utiliser `.playwright-mcp/`, ignoré par git.
+- `browser_wait_for({ text })` est une alternative au poll interne des snippets si l'hydratation tarde.
 
 ## Sécurité et conservation
 
