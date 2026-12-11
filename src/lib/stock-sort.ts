@@ -1,3 +1,4 @@
+import { percent } from './portfolio';
 import type { simulate } from './stock-simulation';
 
 export type StockLine = ReturnType<typeof simulate>['lines'][number];
@@ -6,7 +7,7 @@ export type StockSort = { key: StockSortKey; direction: 'ascending' | 'descendin
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 
 export function stockCoverageLabel(line: StockLine) {
-  return line.reason || (line.rate === null ? 'Pas de dates communes' : line.simulated ? 'Simulation · 30 % / an — aucun historique CGI' : 'Incluse');
+  return line.reason || (line.rate === null ? 'Pas de dates communes' : line.simulated ? `Simulation · ${percent(line.position.rate)} / an — aucun historique CGI` : 'Incluse');
 }
 
 export function nextStockSort(current: StockSort | null, key: StockSortKey): StockSort {

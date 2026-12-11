@@ -57,7 +57,7 @@ function stockContext(data: Portfolio, market: MarketData, history: History | nu
   const simulated = new Map(results.flatMap(({ result }) => result.lines
     .filter(line => line.simulated).map(({ position }) => [position.id, position] as const)));
   if (simulated.size) sections.push([...simulated.values()].map(position =>
-    `- ${cell(position.name)} · ${cell(position.envelope)} : indice théorique à 30 % par an, faute d’historique de clôture. Ce taux peut différer du rendement estimé de ce placement dans la Vue d’ensemble.`
+    `- ${cell(position.name)} · ${cell(position.envelope)} : simulation théorique à ${percent(position.rate)} par an, faute d’historique de clôture. Ce taux reprend celui saisi pour ce placement.`
   ).join('\n'));
   const stockGroups = results.flatMap(({ period, result }) => groupStockLines(result.lines)
     .filter(group => group.members.length > 1)
@@ -78,7 +78,7 @@ function stockContext(data: Portfolio, market: MarketData, history: History | nu
           && `${referenceFor(line.position)} (${instrument.currency}${'referenceNote' in instrument ? ', approximation' : ''})`;
         const annualWindow = period === '1 an' && !line.reason && line.prices.length
           ? `${line.prices[0].date} → ${line.prices.at(-1)!.date}` : '';
-        const coverage = line.simulated && !line.reason ? 'Indice théorique à 30 % par an' : stockCoverageLabel(line);
+        const coverage = line.simulated && !line.reason ? `Indice théorique à ${percent(line.position.rate)} par an` : stockCoverageLabel(line);
         return [...placementCells(line.position), euro(line.position.amount), weight(line.position.amount, total),
           rateLabel(line.rate), [coverage, reference, annualWindow].filter(Boolean).join(' · ')];
       }),

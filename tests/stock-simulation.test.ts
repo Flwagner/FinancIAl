@@ -155,15 +155,15 @@ test('un historique désynchronisé ne produit jamais un autre taux sous le mêm
 });
 
 const cgi: Position = { id: 'cgi', name: 'CGI', category: 'Actions', envelope: 'PEE', code: '', amount: 500, rate: 6 };
-test('CGI PEE : courbe théorique quotidienne à exactement 30 % sur 365 jours', () => {
+test('CGI PEE : courbe théorique quotidienne au taux saisi de 6 % sur 365 jours', () => {
   const view = annualStockSimulation([cgi], {}, now);
-  assert.equal(view.rate, 30);
+  assert.equal(view.rate, 6);
   assert.equal(view.coverage, 100);
   assert.equal(view.simulatedAmount, 500);
   assert.equal(view.points.length, 366);
   assert.equal(view.points[0].rate, 0);
-  assert.ok(Math.abs(view.points.at(-1)!.rate - 30) < 1e-9);
-  const dailyGrowth = Math.pow(1.3, 1 / 365);
+  assert.ok(Math.abs(view.points.at(-1)!.rate - 6) < 1e-9);
+  const dailyGrowth = Math.pow(1.06, 1 / 365);
   for (let i = 1; i < view.points.length; i++) {
     const growth = (1 + view.points[i].rate / 100) / (1 + view.points[i - 1].rate / 100);
     assert.ok(Math.abs(growth - dailyGrowth) < 1e-12);
@@ -175,7 +175,7 @@ test('Tous : CGI simulée intégrée avec son poids, sans modifier les taux rée
   const before = structuredClone({ positions: [a, b, cgi], history: annualHistory, reading });
   const live = annualStockPerformance(reading, market, 'Tous', now);
   const view = annualStockSimulation([...live.positions, cgi], annualHistory, now);
-  const expected = (1000 * 18.05 + 500 * 30) / 1500;
+  const expected = (1000 * 18.05 + 500 * 6) / 1500;
   assert.ok(Math.abs(view.rate! - expected) < 1e-9);
   assert.ok(Math.abs(view.points.at(-1)!.rate - expected) < 1e-9);
   assert.equal(view.coverage, 100);
@@ -184,12 +184,12 @@ test('Tous : CGI simulée intégrée avec son poids, sans modifier les taux rée
   assert.deepEqual({ positions: [a, b, cgi], history: annualHistory, reading }, before);
   assert.ok(Math.abs(annualStockPerformance(reading, market, 'Tous', now).rate - 18.05) < 1e-9);
 });
-test('CGI : 5J, 1M et 6M suivent le même taux constant annualisé, pas 30 % à chaque période', () => {
+test('CGI : 5J, 1M et 6M suivent le même taux annuel saisi, pas 6 % à chaque période', () => {
   for (const period of ['5J', '1M', '6M'] as const) {
     const r = simulate([cgi], {}, period, now);
     const days = (Date.parse(r.points.at(-1)!.date) - Date.parse(r.points[0].date)) / 86400000;
-    assert.ok(Math.abs(r.rate! - (Math.pow(1.3, days / 365) - 1) * 100) < 1e-9);
-    assert.ok(r.rate! > 0 && r.rate! < 30);
+    assert.ok(Math.abs(r.rate! - (Math.pow(1.06, days / 365) - 1) * 100) < 1e-9);
+    assert.ok(r.rate! > 0 && r.rate! < 6);
     assert.equal(r.coverage, 100);
     assert.equal(r.lines[0].simulated, true);
   }
@@ -236,5 +236,12 @@ test('simulation limitée à CGI en PEE sans historique, jamais aux autres place
 test('week-end : CGI suit la date de dernière clôture des historiques disponibles', () => {
   const view = annualStockSimulation([cgi], annualHistory, new Date('2026-11-15T12:00:00Z'));
   assert.equal(view.points.at(-1)!.date, '2026-11-13');
-  assert.equal(view.rate, 30);
+  assert.equal(view.rate, 6);
+});
+test('CGI PEE : modifier le taux saisi de 30 à 25 change le taux et toute la courbe', () => {
+  const view = annualStockSimulation([{ ...cgi, rate: 25 }], {}, now);
+  assert.equal(view.rate, 25);
+  assert.ok(Math.abs(view.points.at(-1)!.rate - 25) < 1e-9);
+  const short = simulate([{ ...cgi, rate: 25 }], {}, '1M', now);
+  assert.ok(short.rate! > 0 && short.rate! < 25);
 });

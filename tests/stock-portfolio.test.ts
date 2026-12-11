@@ -9,15 +9,15 @@ test('écran allégé : retrait du bouton, du bloc couverture et des explication
   const data: Portfolio = {
     goals: { capital: 10000, annual: 1000, monthly: 1000 / 12 },
     readings: [{ id: 'r', date: '2026-11-13', projected: false, total: 1000, positions: [
-      { id: 'cgi', name: 'CGI', envelope: 'PEE', category: 'Actions', code: '', amount: 1000, rate: 30 },
+      { id: 'cgi', name: 'CGI', envelope: 'PEE', category: 'Actions', code: '', amount: 1000, rate: 25 },
     ] }],
   };
   const html = renderToStaticMarkup(createElement(StockPortfolio, { data, market: { returns: [], statuses: [] } }));
   assert.doesNotMatch(html, /Actualiser|Couverture de la courbe|lignes valorisées/);
   assert.doesNotMatch(html, /TES INVESTISSEMENTS EN DÉTAIL|La dynamique de tes placements, aux pondérations d’aujourd’hui/);
   assert.doesNotMatch(html, /Courbe partiellement simulée|Courbe entièrement simulée|Croissance quotidienne constante|Hypothèse, pas une performance observée|Les taux enregistrés et le dashboard restent inchangés/);
-  assert.match(html, /CGI · Simulation à 30 % par an — aucun historique disponible/);
-  assert.match(html, /<b>CGI<\/b><span class="stock-tile-identifiers">Sans cotation · Simulation · 30 % \/ an<\/span>/);
+  assert.match(html, /CGI · Simulation à 25 % par an — aucun historique disponible/);
+  assert.match(html, /<b>CGI<\/b><span class="stock-tile-identifiers">Sans cotation · Simulation · 25 % \/ an<\/span>/);
   assert.doesNotMatch(html, /<strong>CGI · Simulation/);
   assert.doesNotMatch(html, /Les devises étrangères ne sont pas converties|CGI dans le PEE, sans historique|Les autres fonds non cotés|Les erreurs de synchronisation et approximations/);
   assert.match(html, /Les performances de marché sont calculées à partir des cours ajustés Yahoo, sans ajout de dividendes\./);

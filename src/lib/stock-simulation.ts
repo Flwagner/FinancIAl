@@ -1,5 +1,5 @@
 import { calculateReturn, livePositions, marketInstruments, resolveSymbol, type MarketData, type MarketPrice } from './market';
-import { summarize, type Position, type Reading } from './portfolio';
+import { percent, summarize, type Position, type Reading } from './portfolio';
 
 export type History = Record<string, MarketPrice[]>;
 export type Period = '5J' | '1M' | '6M' | 'Année' | '1 an' | 'Max';
@@ -22,23 +22,25 @@ export function referenceFor(p: Position) {
   return i && 'referenceSymbol' in i ? i.referenceSymbol : i?.symbol;
 }
 const day = 86400000;
-const cgiSimulationRate = 30;
-export const cgiSimulationLabel = 'CGI · Simulation à 30 % par an — aucun historique disponible';
+export function cgiSimulationLabel(rate: number) {
+  return `CGI · Simulation à ${percent(rate)} par an — aucun historique disponible`;
+}
 export function usesCgiSimulation(position: Position, history: History) {
   const symbol = referenceFor(position);
   return position.category === 'Actions' && position.envelope.trim().toUpperCase() === 'PEE'
     && /\bCGI\b/i.test(position.name) && (!symbol || !(history[symbol]?.length));
 }
-// Indice théorique en mémoire uniquement. 1,30^(jours/365) donne un taux
-// quotidien constant et exactement +30 % sur 365 jours, pas 30 % / 12.
-function cgiSimulationPrices(history: History, now: Date): MarketPrice[] {
+// Indice théorique en mémoire uniquement, construit avec le taux annuel saisi
+// pour la ligne. (1 + taux)^(jours/365) donne un taux quotidien constant et
+// exactement le taux saisi sur 365 jours, quel qu'il soit.
+function cgiSimulationPrices(history: History, rate: number, now: Date): MarketPrice[] {
   const today = now.toISOString().slice(0, 10);
   const yesterday = Date.parse(today) - day;
   const recent = Object.values(history).flat().filter(p => p.date < today && yesterday - Date.parse(p.date) <= 7 * day && p.adjusted_close > 0 && Number.isFinite(p.adjusted_close));
   const end = recent.length ? Math.max(...recent.map(p => Date.parse(p.date))) : yesterday;
   return Array.from({ length: 366 }, (_, index) => {
     const date = new Date(end - (365 - index) * day).toISOString().slice(0, 10);
-    const value = 100 * Math.pow(1 + cgiSimulationRate / 100, index / 365);
+    const value = 100 * Math.pow(1 + rate / 100, index / 365);
     return { date, close: value, adjusted_close: value };
   });
 }
@@ -75,7 +77,7 @@ export function simulate(positions: Position[], history: History, period: Period
   const lines = positions.map(position => {
     const simulated = usesCgiSimulation(position, history);
     const symbol = simulated ? 'SIMULATION:CGI' : referenceFor(position);
-    const source = simulated ? cgiSimulationPrices(history, now) : history[symbol || ''] || [];
+    const source = simulated ? cgiSimulationPrices(history, position.rate, now) : history[symbol || ''] || [];
     const prices = source.filter(p => p.date < today && p.adjusted_close > 0 && Number.isFinite(p.adjusted_close)).sort((a, b) => a.date.localeCompare(b.date));
     let selected = period === '5J' ? prices : prices.filter(p => p.date >= start);
     let annualError = '';
@@ -122,11 +124,10 @@ export function simulate(positions: Position[], history: History, period: Period
 }
 
 // Le taux annuel inclut aussi les taux manuels et replis utilisés par le
-// dashboard. Seule l'hypothèse CGI demandée explicitement remplace son taux
-// sur cet écran ; ni le relevé ni les autres indicateurs ne sont réécrits.
+// dashboard. Pour CGI dans le PEE sans historique, la courbe reprend le taux
+// saisi sur la ligne ; ni le relevé ni les autres indicateurs ne sont réécrits.
 export function annualStockSimulation(positions: Position[], history: History, now = new Date()) {
-  const modeled = positions.map(p => usesCgiSimulation(p, history) ? { ...p, rate: cgiSimulationRate } : p);
-  const simulation = simulate(modeled, history, '1 an', now);
+  const simulation = simulate(positions, history, '1 an', now);
   const lines = simulation.lines.map(l => ({
     ...l,
     reason: l.reason || (l.rate === null || Math.abs(l.rate - l.position.rate) > 1e-8 ? 'Le taux du dashboard ne peut pas être reconstruit avec cet historique' : ''),
@@ -137,9 +138,9 @@ export function annualStockSimulation(positions: Position[], history: History, n
   return {
     ...simulation, lines, coveredAmount,
     coverage: simulation.total ? coveredAmount / simulation.total * 100 : 0,
-    rate: simulation.total ? summarize(modeled).rate : null,
+    rate: simulation.total ? summarize(positions).rate : null,
     points: complete ? simulation.points : [],
-    curveWarning: !complete && simulation.total ? 'La courbe complète est indisponible : certaines lignes ne disposent pas d’un historique permettant de reconstruire leur taux annuel. Seule CGI dans le PEE sans historique bénéficie de l’hypothèse explicite à 30 % par an.' : '',
+    curveWarning: !complete && simulation.total ? 'La courbe complète est indisponible : certaines lignes ne disposent pas d’un historique permettant de reconstruire leur taux annuel. Seule CGI dans le PEE sans historique bénéficie d’une simulation explicite à partir de son taux saisi.' : '',
   };
 }
 

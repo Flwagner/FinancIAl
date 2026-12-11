@@ -28,8 +28,8 @@ test('exporte les valorisations réelles et distingue les hypothèses, les taux 
   assert.ok(markdown.includes('Rendement pondéré estimé : 8 %'));
   assert.ok(markdown.includes(`| Actions | ${euro(800)} | 80 % | 60 % | +20 pts |`));
   assert.ok(markdown.includes('Rendement estimé de la catégorie Actions dans la Vue d’ensemble : 10 %'));
-  assert.ok(markdown.includes('indice théorique à 30 % par an'));
-  assert.match(markdown, /\| 1 an \| 30 % \| 100 % \|/);
+  assert.ok(markdown.includes('simulation théorique à 10 % par an'));
+  assert.match(markdown, /\| 1 an \| 10 % \| 100 % \|/);
   assert.match(markdown, /SCPI \\[|] Nord ## Sud/);
   assert.match(markdown, /revenus mensuels estimés : .*taux manquants/i);
   assert.match(markdown, /\| 2026-11 \|/);
@@ -40,7 +40,7 @@ test('signale un échec de lecture des cours sans prétendre que CGI n’a aucun
   const markdown = portfolioContext(data, market, null, now);
   assert.match(markdown, /Historiques de clôture indisponibles/);
   assert.match(markdown, /Rendement estimé de la catégorie Actions dans la Vue d’ensemble : 10 %/);
-  assert.doesNotMatch(markdown, /hypothèse CGI|indice théorique/);
+  assert.doesNotMatch(markdown, /hypothèse CGI|indice théorique|simulation théorique/);
   assert.match(markdown, /^## Portefeuille SCPI$/m);
 });
 
