@@ -14,13 +14,13 @@ export default function Dashboard({ data, market = { returns: [], statuses: [] }
   const impact = coherentImpact(detailed, market, data.updatedAt);
   // Le gain et l'équivalent mensuel découlent du taux affiché, pas de sa valeur
   // complète : 9,54 % × capital doit correspondre au gain affiché.
-  const { total, rate, annual, monthly } = dashboardEstimate(positions, live.categoryRates);
+  const { total, rate, annual, monthly } = dashboardEstimate(positions);
   const history = evolutionReadings(data.readings, total, data.monthlySnapshots);
   const baseline = currentReadings(history).actual;
   const change = baseline && detailed ? total - baseline.total : null;
   const groups = aggregate(positions, 'category');
-  const rates = groups.map(g => ({ name: g.name, rate: g.name === 'Actions' ? annualStockPerformance(detailed, market).rate : summarize(positions.filter(p => p.category === g.name), live.categoryRates).rate }));
-  const monthlyGains = groups.map(g => ({ name: g.name, value: summarize(positions.filter(p => p.category === g.name), live.categoryRates).monthly }));
+  const rates = groups.map(g => ({ name: g.name, rate: g.name === 'Actions' ? annualStockPerformance(detailed, market).rate : summarize(positions.filter(p => p.category === g.name)).rate }));
+  const monthlyGains = groups.map(g => ({ name: g.name, value: summarize(positions.filter(p => p.category === g.name)).monthly }));
   const monthlyLosses = monthlyGains.filter(g => g.value < 0);
   if (!data.readings.length && !detailed) return <section className="panel empty"><Wallet size={34} /><h2>Ton patrimoine commence ici.</h2><p>Ouvre l’onglet Saisie pour ajouter tes placements.</p></section>;
   return <>

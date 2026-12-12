@@ -116,13 +116,7 @@ export function importScpi(data: Portfolio, incoming: ScpiImport): Portfolio {
   if (unmatched.length) throw new Error(`SCPI non rapprochées : ${unmatched.map(p => p.name).join(', ')}. Corrige le rapprochement avant l’import.`);
   const positions = [...original.filter(p => p.category !== 'SCPI'), ...imported];
   unique(positions.map(p => p.id));
-  const next = saveCurrentReading(data, { id: '', date: incoming.capturedAt, projected: false, positions, total: summarize(positions).total, categoryRates: snapshot?.categoryRates }, incoming.capturedAt, `louve-${incoming.capturedAt}`);
-  // Un taux de catégorie SCPI écraserait les sources individuelles.
-  const reading = next.readings.find(r => r.date === incoming.capturedAt)!;
-  if (reading.categoryRates?.SCPI !== undefined) {
-    reading.categoryRates = { ...reading.categoryRates };
-    delete reading.categoryRates.SCPI;
-  }
+  const next = saveCurrentReading(data, { id: '', date: incoming.capturedAt, projected: false, positions, total: summarize(positions).total }, incoming.capturedAt, `louve-${incoming.capturedAt}`);
   next.scpi = { imports: [...(data.scpi?.imports ?? []), structuredClone(incoming)] };
   validatePortfolio(next);
   return next;

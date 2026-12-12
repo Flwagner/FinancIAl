@@ -26,7 +26,7 @@ export default function Editor({ data, onSave, market = { returns: [], statuses:
   const mortgageSliderValue = Math.min(mortgageYears ?? 0, maxMortgageYears);
   const mortgageSliderLabel = mortgageSliderValue === 0 ? '0 an — Aucun crédit en cours'
     : mortgageSliderValue === 1 ? '1 an' : `${mortgageSliderValue} ans`;
-  const [draft, setDraft] = useState<Reading>(() => ({ ...blank(latest?.positions), categoryRates: latest?.categoryRates }));
+  const [draft, setDraft] = useState<Reading>(() => blank(latest?.positions));
   const draftSource = useRef(readingsFingerprint(data.readings));
   const staleDraft = draftSource.current !== readingsFingerprint(data.readings);
   const [busy, setBusy] = useState(false);
@@ -159,7 +159,7 @@ export default function Editor({ data, onSave, market = { returns: [], statuses:
       <button type="button" className="text-button" onClick={() => {
         if (!window.confirm('Remplacer ton brouillon par les derniers montants enregistrés ?')) return;
         const current = currentSnapshot(data);
-        setDraft({ ...blank(current?.positions), categoryRates: current?.categoryRates });
+        setDraft(blank(current?.positions));
         draftSource.current = readingsFingerprint(data.readings); setError(''); setMessage('Brouillon rechargé.');
       }}>Recharger le brouillon</button></div>}
     <section className="panel editor personal-context-editor" aria-labelledby="personal-context-title">

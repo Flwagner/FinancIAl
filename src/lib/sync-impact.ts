@@ -18,7 +18,7 @@ export function coherentImpact(reading: Reading | undefined, market: MarketData,
   const impact = applicableImpact(market.impact);
   if (!impact || !reading || market.loading || market.error) return null;
   const current = livePositions(reading, market, now);
-  const currentRate = summarize(current.positions, current.categoryRates).rate;
+  const currentRate = summarize(current.positions).rate;
   const reference = impact.reference_market;
   if (reference) {
     if (!hasDailyReference(impact)
@@ -30,7 +30,7 @@ export function coherentImpact(reading: Reading | undefined, market: MarketData,
     const missing = (live: ReturnType<typeof livePositions>) => live.positions.some((p, i) =>
       reading.positions[i].rateSource === 'market' && p.amount > 0 && p === reading.positions[i]);
     if (missing(previous) || missing(current)) return null;
-    return { ...impact, before_rate: summarize(previous.positions, previous.categoryRates).rate,
+    return { ...impact, before_rate: summarize(previous.positions).rate,
       after_rate: currentRate, reference_changed: false,
       partial: impact.partial || previous.warnings.length > 0 || current.warnings.length > 0 };
   }
@@ -45,7 +45,7 @@ export function coherentImpact(reading: Reading | undefined, market: MarketData,
 export function calculateSyncImpact(reading: Reading, before: MarketData, after: MarketData, now = new Date()) {
   const rate = (market: MarketData) => {
     const live = livePositions(reading, market, now);
-    return summarize(live.positions, live.categoryRates).rate;
+    return summarize(live.positions).rate;
   };
   return { before_rate: rate(before), after_rate: rate(after) };
 }

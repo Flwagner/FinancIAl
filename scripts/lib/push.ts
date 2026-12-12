@@ -61,7 +61,7 @@ export async function finishPushSync(
     const current = after.portfolios.find(p => p.user_id === portfolio.user_id);
     if (!current || current.updated_at !== portfolio.updated_at) continue;
     const live = livePositions(current.reading, after.market, new Date(after.captured_at));
-    const rate = summarize(live.positions, live.categoryRates).rate;
+    const rate = summarize(live.positions).rate;
     const result = await rpc<{ accepted: boolean; should_notify?: boolean; impact?: SyncImpact; subscriptions: Subscription[] }>('record', {
       user_id: portfolio.user_id, portfolio_updated_at: portfolio.updated_at,
       synced_at: after.captured_at, run_id: runId, partial, notify_enabled: notifyEnabled, after_rate: rate,

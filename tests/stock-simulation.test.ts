@@ -96,7 +96,7 @@ test('régression 17,03 / 18,05 : taux Actions, taux annuel et dernier point ide
   const annual = annualStockPerformance(reading, market, 'Tous', now);
   const view = annualStockSimulation(annual.positions, annualHistory, now);
   const live = livePositions(reading, market, now);
-  const dashboard = summarize(live.positions.filter(p => p.category === 'Actions'), live.categoryRates).rate;
+  const dashboard = summarize(live.positions.filter(p => p.category === 'Actions')).rate;
   assert.ok(Math.abs(dashboard - 18.05) < 1e-9);
   assert.equal(view.rate, dashboard);
   assert.ok(Math.abs(view.points.at(-1)!.rate - dashboard) < 1e-9);
@@ -138,9 +138,9 @@ test('taux manuel / de repli inclus comme le dashboard, sans inventer de courbe'
   assert.ok(view.curveWarning);
   assert.ok(view.coverage < 100);
 });
-test('taux de catégorie et replis conservés exactement comme dans la vue d’ensemble', () => {
-  const manual: Reading = { ...reading, positions: [{ ...a, rate: 7 }, { ...b, rate: 9 }], categoryRates: { Actions: 12 } };
-  assert.equal(annualStockPerformance(manual, market, 'Tous', now).rate, 12);
+test('taux saisis et replis conservés exactement comme dans la vue d’ensemble', () => {
+  const manual: Reading = { ...reading, positions: [{ ...a, rate: 7 }, { ...b, rate: 9 }] };
+  assert.equal(annualStockPerformance(manual, market, 'Tous', now).rate, 7.5);
   const noMarket = { returns: [], statuses: [] };
   const fallback = annualStockPerformance(reading, noMarket, 'Tous', now);
   assert.equal(fallback.rate, 0);

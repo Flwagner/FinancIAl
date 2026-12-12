@@ -1,6 +1,6 @@
 # Boursosync → FinancIAl
 
-Extension Chrome Manifest V3, JavaScript natif sans build. Lecture automatique à l’ouverture du popup avec `activeTab`/`scripting`, sans page de réglages. Google Sheets et les sélecteurs configurables sont remplacés par une lecture des titres par ISIN, des soldes personnels dans la sidebar et une RPC Supabase.
+Extension Chrome Manifest V3, JavaScript natif sans build. Lecture automatique à l’ouverture du popup avec `activeTab`/`scripting`, sans page de réglages : titres identifiés par ISIN, soldes personnels dans la sidebar et RPC Supabase.
 
 ## Installation
 

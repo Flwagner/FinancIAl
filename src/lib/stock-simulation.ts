@@ -8,10 +8,10 @@ export const envelopes = ['PEA', 'CTO', 'PEE'] as const;
 export function stockPositions(positions: Position[], envelope = 'Tous') {
   return positions.filter(p => p.category === 'Actions' && (envelope === 'Tous' || p.envelope.trim().toUpperCase() === envelope));
 }
-// Même source, repli manuel et taux de catégorie que la barre Actions du dashboard.
+// Même source et repli manuel que la barre Actions du dashboard.
 export function annualStockPerformance(reading: Reading | undefined, market: MarketData, envelope = 'Tous', now = new Date()) {
   const live = livePositions(reading, market, now);
-  const positions = stockPositions(live.positions, envelope).map(p => ({ ...p, rate: live.categoryRates[p.category] ?? p.rate }));
+  const positions = stockPositions(live.positions, envelope);
   return { ...summarize(positions), positions, warnings: live.warnings };
 }
 export function instrumentFor(p: Position) {

@@ -49,7 +49,6 @@ test('gains pondérés, négatifs et division mensuelle', () => {
   assert.equal(stats.monthly, stats.annual / 12);
   assert.equal(summarize([]).rate, 0);
   assert.equal(summarize([{ ...positions[0], amount: 1000, rate: -5 }]).annual, -50);
-  assert.equal(summarize([{ ...positions[0], amount: 1000, rate: -5 }], { SCPI: 10 }).annual, 100);
   assert.equal(aggregate(positions, 'category').reduce((s, p) => s + p.value, 0), stats.total);
 });
 test('le gain annuel se dérive du rendement affiché, pas de sa valeur complète', () => {

@@ -13,7 +13,7 @@ const prices: MarketPrice[] = [
 ];
 const performance = calculateReturn('JEQP.DE', 'EUR', prices, now);
 const base: Position = { id: '1', name: 'JEQP', category: 'Actions', envelope: 'CTO', code: 'IE000U9J8HX9', amount: 1000, rate: 2, rateSource: 'market' };
-const reading: Reading = { id: 'r', date: '2026-11-01', projected: false, total: 1000, positions: [base], categoryRates: { Actions: 99 } };
+const reading: Reading = { id: 'r', date: '2026-11-01', projected: false, total: 1000, positions: [base] };
 
 test('365 jours en clôture : cours du jour exclu, distributions déjà dans le cours ajusté', () => {
   assert.equal(performance.start_date, '2025-11-11');
@@ -45,13 +45,12 @@ test('regroupement ETF Monde pondéré par capital, jamais additionné une secon
   assert.equal(groups[0].value, 1000);
   assert.equal(groups[0].rate, 12);
 });
-test('marché prioritaire au taux de synthèse, sans mutation du relevé historique', () => {
+test('marché prioritaire au taux saisi, sans mutation du relevé historique', () => {
   const before = JSON.stringify(reading);
   const result = livePositions(reading, { returns: [performance], statuses: [] }, now);
   assert.ok(Math.abs(result.positions[0].rate - 20) < 1e-9);
-  assert.equal(result.categoryRates.Actions, undefined);
   assert.equal(JSON.stringify(reading), before);
-  assert.ok(Math.abs(summarize(result.positions, result.categoryRates).annual - 200) < 1e-9);
+  assert.ok(Math.abs(summarize(result.positions).annual - 200) < 1e-9);
 });
 test('échec de synchronisation : dernière bonne valeur conservée et avertissement', () => {
   const result = livePositions(reading, { returns: [performance], statuses: [{ symbol: 'JEQP.DE', last_attempt_at: now.toISOString(), error: 'HTTP 429' }] }, now);
@@ -77,7 +76,8 @@ test('aucun faux avertissement pendant le chargement initial des rendements', ()
 test('mode manuel inchangé et avertissement en cas de données anciennes', () => {
   const manual = livePositions({ ...reading, positions: [{ ...base, rateSource: 'manual' }] }, { returns: [performance], statuses: [] }, now);
   assert.equal(manual.positions[0].rate, 2);
-  assert.equal(manual.categoryRates.Actions, 99);
+  // Le taux saisi reste la seule source en mode manuel.
+  assert.ok(Math.abs(summarize(manual.positions).annual - 20) < 1e-9);
   const old: MarketReturn = { ...performance, as_of: '2026-10-01' };
   assert.match(livePositions(reading, { returns: [old], statuses: [] }, now).warnings[0], /ancienne/);
 });
@@ -142,11 +142,11 @@ test('approximations explicites BTC-EUR et SGLD.MI : pas de réétiquetage du pr
     assert.match(wrongCurrency.warnings.join(' '), /indisponible/);
   }
 });
-test('obligations automatiques : AGGH en EUR remplace le taux manuel et le taux de catégorie', () => {
-  const bonds = { ...reading, positions: [{ ...base, code: 'IE00BDBRDM35', category: 'Obligations' }], categoryRates: { Obligations: 10 } };
+test('obligations automatiques : AGGH en EUR remplace le taux manuel', () => {
+  const bonds = { ...reading, positions: [{ ...base, code: 'IE00BDBRDM35', category: 'Obligations' }] };
   const result = livePositions(bonds, { returns: [{ ...performance, currency: 'EUR', symbol: 'AGGH.MI', rate: -1.88 }], statuses: [] }, now);
   assert.equal(result.positions[0].rate, -1.88);
-  assert.equal(result.categoryRates.Obligations, undefined);
+  assert.ok(Math.abs(summarize(result.positions).annual - -18.8) < 1e-9);
   assert.deepEqual(result.warnings, []);
 });
 const payload = { chart: { error: null, result: [{ meta: { symbol: 'JEQP.DE', currency: 'EUR', exchangeTimezoneName: 'Europe/Berlin' }, timestamp: [1762866000], indicators: { quote: [{ close: [100] }], adjclose: [{ adjclose: [95] }] } }] } };

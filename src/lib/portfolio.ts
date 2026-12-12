@@ -4,7 +4,7 @@ import { ageOnDate, localCalendarDate } from './simulation-age';
 import { parseScenarios, type Scenario } from './projection';
 import { parseSimulationSettings, type SimulationSettings } from './simulation-storage';
 export type Position = { id: string; name: string; category: string; envelope: string; code: string; amount: number; rate: number; rateSource?: 'manual' | 'market' | 'louve'; amountSource?: 'manual' | 'louve'; scpiId?: string; scpiRateUnavailable?: boolean; group?: string; rateAsOf?: string };
-export type Reading = { id: string; date: string; projected: boolean; total: number; positions: Position[]; categoryRates?: Record<string, number>; kind?: 'current' };
+export type Reading = { id: string; date: string; projected: boolean; total: number; positions: Position[]; kind?: 'current' };
 type MonthlySnapshot = { month: string; capturedAt: string; total: number };
 type Goals = { capital: number; annual: number; monthly: number };
 export type AllocationTarget = Record<string, number>;
@@ -76,13 +76,13 @@ export const percent1 = (value: number) => {
 // Taux tel qu'affiché (deux décimales). Le gain annuel en est dérivé pour que
 // « rendement × capital » corresponde à la tuile « Gain annuel estimé ».
 export const displayedRate = (value: number) => Number(new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, useGrouping: false }).format(value));
-export function summarize(positions: Position[], categoryRates: Record<string, number> = {}) {
+export function summarize(positions: Position[]) {
   const total = positions.reduce((sum, p) => sum + p.amount, 0);
-  const annual = positions.reduce((sum, p) => sum + p.amount * (categoryRates[p.category] ?? p.rate) / 100, 0);
+  const annual = positions.reduce((sum, p) => sum + p.amount * p.rate / 100, 0);
   return { total, annual, monthly: annual / 12, rate: total ? annual / total * 100 : 0 };
 }
-export function dashboardEstimate(positions: Position[], categoryRates: Record<string, number>) {
-  const { total, rate: rawRate } = summarize(positions, categoryRates);
+export function dashboardEstimate(positions: Position[]) {
+  const { total, rate: rawRate } = summarize(positions);
   const rate = displayedRate(rawRate);
   const annual = total * rate / 100;
   return { total, rate, annual, monthly: annual / 12 };
@@ -192,7 +192,6 @@ export function validatePortfolio(data: Portfolio) {
     if (dates.has(r.date)) throw new Error('Une seule entrée par date est autorisée.');
     dates.add(r.date);
     if (!Number.isFinite(r.total) || r.total < 0) throw new Error('Total invalide.');
-    if (Object.values(r.categoryRates || {}).some(v => !Number.isFinite(v))) throw new Error('Taux de catégorie invalide.');
     for (const p of r.positions) {
       if (!p.name.trim() || !p.category.trim() || !Number.isFinite(p.amount) || p.amount < 0 || !Number.isFinite(p.rate)) throw new Error('Placement incomplet ou montant/taux invalide.');
       if (p.rateSource && !['manual', 'market', 'louve'].includes(p.rateSource)) throw new Error('Source du rendement invalide.');

@@ -32,7 +32,7 @@ export default function SidebarGoals({ data, market, onSave, openRequest = 0 }: 
   useEffect(() => { if (openRequest) open(); }, [openRequest]);
   const detailed = currentSnapshot(data);
   const live = livePositions(detailed, market);
-  const stats = summarize(live.positions, live.categoryRates);
+  const stats = summarize(live.positions);
   const score = data.allocationTarget ? allocationScore(aggregate(live.positions, 'category'), data.allocationTarget) : null;
   // Même base que la tuile « Équivalent mensuel » du dashboard.
   const monthly = stats.total * displayedRate(stats.rate) / 100 / 12;

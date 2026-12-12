@@ -50,13 +50,13 @@ export function simulationDefaults(data: Portfolio, market: MarketData) {
     name: `${p.name}${p.envelope ? ` · ${p.envelope}` : ''}`, amount: p.amount,
     sourcePositionId: p.id,
     displayGroup: p.category,
-    ...rates(p.category, live.categoryRates[p.category] ?? p.rate),
+    ...rates(p.category, p.rate),
     ...taxes(p.category, p.envelope),
   }));
   const categories: SimulationDefault[] = [...new Set([...live.positions.map(p => p.category), ...Object.keys(data.allocationTarget ?? {})])].map(category => {
     const held = live.positions.filter(p => p.category === category);
     const amount = held.reduce((sum, p) => sum + p.amount, 0);
-    const rate = live.categoryRates[category] ?? (amount ? held.reduce((sum, p) => sum + p.amount * p.rate, 0) / amount : 0);
+    const rate = amount ? held.reduce((sum, p) => sum + p.amount * p.rate, 0) / amount : 0;
     // Une catégorie cible reprend le taux effectif pondéré des enveloppes détenues
     // (PEA, PEE, CTO…), pas un CTO par défaut qui surestimerait l’impôt.
     const tax = weightedTaxRate(category, held) ?? defaultTaxRate(category, 'Direct');

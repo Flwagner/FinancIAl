@@ -8,8 +8,8 @@ import type { SimulationLine } from '../src/lib/projection';
 const position = (patch: Partial<Position>): Position => ({
   id: 'etf', name: 'WPEA', category: 'Actions', envelope: 'PEA', code: 'IE0002XZSHO1', amount: 1000, rate: 4, ...patch,
 });
-function portfolio(positions: Position[], categoryRates?: Record<string, number>): Portfolio {
-  return { readings: [{ id: 'r', date: '2026-11-26', projected: false, total: 2000, positions, categoryRates }],
+function portfolio(positions: Position[]): Portfolio {
+  return { readings: [{ id: 'r', date: '2026-11-26', projected: false, total: 2000, positions }],
     goals: { capital: 250000, annual: 36000, monthly: 3000 } };
 }
 const emptyMarket: MarketData = { returns: [], statuses: [] };
@@ -26,7 +26,7 @@ test('les taux du portefeuille séparent performance capitalisée et revenus dis
   assert.deepEqual(data, original);
 });
 test('priorité marché et repli manuel identiques à la vue d’ensemble', () => {
-  const data = portfolio([position({ rateSource: 'market' })], { Actions: 99 });
+  const data = portfolio([position({ rateSource: 'market' })]);
   const market: MarketData = { returns: [{
     symbol: 'WPEA.PA', currency: 'EUR', rate: 13.42, method: 'adjusted_close_365d',
     as_of: '2026-11-25', fetched_at: '2026-11-26T09:00:00Z', start_date: '2025-11-25', start_price: 100, end_price: 113.42,
@@ -35,14 +35,12 @@ test('priorité marché et repli manuel identiques à la vue d’ensemble', () =
   assert.equal(simulationDefaults(data, emptyMarket).positions[0].growth, 4);
   assert.ok(simulationDefaults(data, emptyMarket).warnings.length);
 });
-test('taux de catégorie et pondération des poches de l’allocation cible', () => {
+test('taux saisis et pondération des poches de l’allocation cible', () => {
   const data = portfolio([position({ amount: 1000, rate: 8 }), position({ id: 'two', amount: 3000, rate: 12 })]);
   data.allocationTarget = { Actions: 60, SCPI: 40 };
   assert.equal(simulationDefaults(data, emptyMarket).categories.find(p => p.name === 'Actions')?.growth, 11);
   assert.equal(simulationDefaults(data, emptyMarket).categories.find(p => p.name === 'SCPI')?.income, 0);
-  data.readings[0].categoryRates = { Actions: 9 };
-  assert.equal(simulationDefaults(data, emptyMarket).positions[0].growth, 9);
-  assert.equal(simulationDefaults(data, emptyMarket).categories.find(p => p.name === 'Actions')?.growth, 9);
+  assert.equal(simulationDefaults(data, emptyMarket).positions[0].growth, 8);
 });
 test('reprise explicite des taux conserve allocation, versements et réinvestissement', () => {
   const defaults = simulationDefaults(portfolio([position({ rate: 8 })]), emptyMarket);

@@ -159,8 +159,8 @@ export function portfolioContext(data: Portfolio, market: MarketData, history: H
   const date = parisDay(now);
   const snapshot = currentSnapshot(data);
   const live = livePositions(snapshot, market, now);
-  const { positions, categoryRates } = live;
-  const { total, rate, annual, monthly: equivalent } = dashboardEstimate(positions, categoryRates);
+  const { positions } = live;
+  const { total, rate, annual, monthly: equivalent } = dashboardEstimate(positions);
   const categories = aggregate(positions, 'category');
   const target = data.allocationTarget;
   const lastScpi = latestScpi(data);
@@ -197,7 +197,7 @@ export function portfolioContext(data: Portfolio, market: MarketData, history: H
     '### Allocation par catégorie',
     table(['Catégorie', 'Montant', 'Poids dans le portefeuille', 'Cible', 'Écart', 'Rendement estimé', 'Gain mensuel estimé', 'Fiscalité indicative (Simulation)'], allocation.map(row => {
       const held = positions.filter(p => p.category === row[0]);
-      const stats = summarize(held, categoryRates);
+      const stats = summarize(held);
       const tax = weightedTaxRate(row[0], held);
       return [...row, stats.total ? percent(stats.rate) : missing, stats.total ? euro(stats.monthly) : missing, tax === null ? '—' : percent(tax)];
     })),
@@ -211,18 +211,16 @@ export function portfolioContext(data: Portfolio, market: MarketData, history: H
     table(['Enveloppe', 'Montant', 'Poids dans le portefeuille'], aggregate(positions, 'envelope').map(row => [row.name, euro(row.value), weight(row.value, total)])),
     '### Tous les placements',
     table([...placementHeaders, 'Montant', 'Poids dans le portefeuille', 'Rendement estimé', 'Source et date du taux'], positions.map((p, index) => {
-      const categoryRate = Object.hasOwn(categoryRates, p.category) ? categoryRates[p.category] : undefined;
       const marketReturn = p.rateSource === 'market' && p !== snapshot?.positions[index]
         ? market.returns.find(value => value.symbol === referenceFor(p)) : undefined;
       const scpi = p.category === 'SCPI';
       const louveLine = scpi ? lastScpi?.positions.find(line => line.id === p.scpiId) : undefined;
-      const source = categoryRate !== undefined ? 'Taux de catégorie'
-        : marketReturn ? `Yahoo Finance · ${marketReturn.symbol} (${marketReturn.currency}) · ${marketReturn.start_date} → ${marketReturn.as_of}`
+      const source = marketReturn ? `Yahoo Finance · ${marketReturn.symbol} (${marketReturn.currency}) · ${marketReturn.start_date} → ${marketReturn.as_of}`
         : p.rateSource === 'market' ? 'Taux du relevé (repli marché)'
         : scpi ? scpiRateSource(p, louveLine) : 'Taux du relevé';
-      const date = categoryRate === undefined && !marketReturn && (!scpi || p.rateSource === 'market') && p.rateAsOf ? ` · ${p.rateAsOf}` : '';
+      const date = !marketReturn && (!scpi || p.rateSource === 'market') && p.rateAsOf ? ` · ${p.rateAsOf}` : '';
       return [...placementCells(p), euro(p.amount), weight(p.amount, total),
-        p.scpiRateUnavailable && categoryRate === undefined ? missing : percent(categoryRate ?? p.rate), source + date];
+        p.scpiRateUnavailable ? missing : percent(p.rate), source + date];
     })),
     '### Historique mensuel figé',
     table(['Mois', 'Patrimoine'], monthlyHistory.map(reading => [reading.date.slice(0, 7), euro(reading.total)])),

@@ -15,7 +15,7 @@ const reading: Reading = {
   positions: [
     { id: '1', name: 'ETF', envelope: 'PEA', category: 'Actions', code: 'EPA:WPEA', amount: 6000, rate: 5, rateSource: 'market' },
     { id: '2', name: 'SCPI', envelope: '', category: 'SCPI', code: '', amount: 4000, rate: 4, rateSource: 'manual' },
-  ], categoryRates: { Actions: 99, SCPI: 6 },
+  ],
 };
 const performance: MarketReturn = { symbol: 'WPEA.PA', currency: 'EUR', rate: 10, as_of: '2026-11-12', start_date: '2025-11-12', start_price: 100, end_price: 110, method: 'adjusted_close_365d', fetched_at: now.toISOString() };
 const beforeMarket: MarketData = { returns: [performance], statuses: [] };
@@ -23,20 +23,20 @@ const afterMarket: MarketData = { returns: [{ ...performance, rate: 12 }], statu
 const version = '2026-11-12T12:00:00Z';
 const impact: SyncImpact = { before_rate: 8.4, after_rate: 9.6, portfolio_updated_at: version, synced_at: now.toISOString(), partial: false, reference_at: '2026-11-12T20:00:00Z' };
 
-test('impact global pondéré, taux manuels/synthèse inclus et portefeuille inchangé', () => {
+test('impact global pondéré, taux saisis inclus et portefeuille inchangé', () => {
   const original = JSON.stringify(reading);
   const result = calculateSyncImpact(reading, beforeMarket, afterMarket, now);
-  assert.equal(result.before_rate, 8.4);
-  assert.equal(result.after_rate, 9.6);
+  assert.ok(Math.abs(result.before_rate - 7.6) < 1e-10);
+  assert.ok(Math.abs(result.after_rate - 8.8) < 1e-10);
   assert.equal(JSON.stringify(reading), original);
   const normalized = { ...reading, positions: reading.positions.map(p => ({ ...p, amount: p.amount / reading.total })), total: 1 };
   assert.ok(Math.abs(calculateSyncImpact(normalized, beforeMarket, afterMarket, now).after_rate - result.after_rate) < 1e-10);
 });
 test('première synchro : taux du relevé en repli ; échec : dernière valeur conservée', () => {
-  assert.equal(calculateSyncImpact(reading, { returns: [], statuses: [] }, afterMarket, now).before_rate, 5.4);
+  assert.equal(calculateSyncImpact(reading, { returns: [], statuses: [] }, afterMarket, now).before_rate, 4.6);
   const failed = { ...beforeMarket, statuses: [{ symbol: 'WPEA.PA', last_attempt_at: now.toISOString(), error: 'failed' }] };
-  assert.equal(calculateSyncImpact(reading, beforeMarket, failed, now).before_rate, 8.4);
-  assert.equal(calculateSyncImpact(reading, beforeMarket, failed, now).after_rate, 8.4);
+  assert.equal(calculateSyncImpact(reading, beforeMarket, failed, now).before_rate, 7.6);
+  assert.equal(calculateSyncImpact(reading, beforeMarket, failed, now).after_rate, 7.6);
 });
 test('présentation : hausse, baisse, zéro et arrondis du taux affiché', () => {
   assert.deepEqual(impactPresentation(9.52, 9.68), { direction: 'up', points: '+0,16 point', transition: '9,52 % → 9,68 %' });
@@ -68,8 +68,8 @@ const referenceImpact = { ...impact, reference_market: { ...beforeMarket, captur
 test('comparatif : nouveaux montants PEA, mêmes poids avant/après et taux droit égal au rendement actuel', () => {
   const changed = { ...reading, positions: reading.positions.map(p => ({ ...p, amount: p.id === '1' ? 2000 : 8000 })) };
   const result = coherentImpact(changed, { ...afterMarket, impact: referenceImpact }, '2026-11-13T10:00:00Z', now)!;
-  assert.ok(Math.abs(result.before_rate - 6.8) < 1e-10);
-  assert.ok(Math.abs(result.after_rate - 7.2) < 1e-10);
+  assert.ok(Math.abs(result.before_rate - 5.2) < 1e-10);
+  assert.ok(Math.abs(result.after_rate - 5.6) < 1e-10);
   assert.equal(result.reference_changed, false);
   assert.equal(result.after_rate, calculateSyncImpact(changed, beforeMarket, afterMarket, now).after_rate);
 });
@@ -82,15 +82,16 @@ test('comparatif : références absentes, mauvaise date et nouvelle ligne non co
   assert.equal(coherentImpact(reading, { ...afterMarket, loading: true, impact: referenceImpact }, version, now), null);
 });
 test('comparatif : ancien format conservé seulement à portefeuille et rendement identiques', () => {
-  assert.equal(coherentImpact(reading, { ...afterMarket, impact }, version, now), impact);
+  const matching = { ...impact, after_rate: 8.8 };
+  assert.deepEqual(coherentImpact(reading, { ...afterMarket, impact: matching }, version, now), matching);
   assert.equal(coherentImpact(reading, { ...beforeMarket, impact }, version, now), null);
   assert.equal(coherentImpact(reading, { ...afterMarket, impact: { ...impact, reference_changed: true } }, version, now), null);
 });
-test('comparatif : changement de taux manuel ou de taux de synthèse appliqué des deux côtés', () => {
-  const changed = { ...reading, categoryRates: { SCPI: 8 } };
+test('comparatif : changement de taux manuel appliqué des deux côtés', () => {
+  const changed = { ...reading, positions: reading.positions.map(p => p.id === '2' ? { ...p, rate: 8 } : p) };
   const result = coherentImpact(changed, { ...afterMarket, impact: referenceImpact }, version, now)!;
-  assert.equal(result.before_rate, 9.2);
-  assert.equal(result.after_rate, 10.4);
+  assert.ok(Math.abs(result.before_rate - 9.2) < 1e-10);
+  assert.ok(Math.abs(result.after_rate - 10.4) < 1e-10);
 });
 
 test('carte : rendu avant/après, flèche et couleurs de hausse/baisse/stabilité', () => {
@@ -195,7 +196,7 @@ test('job : enregistre même sans VAPID, ignore un portefeuille édité entre-te
   assert.equal(records.length, 1);
   assert.equal((records[0] as SyncImpact).partial, true);
   assert.equal('before_rate' in records[0], false);
-  assert.equal((records[0] as SyncImpact).after_rate, 9.6);
+  assert.ok(Math.abs((records[0] as SyncImpact).after_rate - 8.8) < 1e-10);
   await finishPushSync(rpc, { ...context, portfolios: [{ ...context.portfolios[0], updated_at: 'other' }] }, false, { env: {} });
   assert.equal(records.length, 1);
 });

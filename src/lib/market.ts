@@ -101,12 +101,11 @@ export function livePositions(reading: Reading | undefined, market: MarketData, 
     updated.push(value.as_of);
     return { ...p, rate: value.rate, rateAsOf: value.as_of };
   });
-  // Un ancien taux de synthèse ne doit jamais masquer un taux automatique.
-  const categoryRates = { ...reading?.categoryRates };
-  positions.filter(p => p.rateSource === 'market').forEach(p => delete categoryRates[p.category]);
+  // Aucun taux de catégorie n'est réappliqué : les taux des placements
+  // (mis à jour par le marché ou saisis) sont la seule source.
   if (market.error && positions.some(p => p.rateSource === 'market')) warnings.push(market.error);
   // Une réponse encore en attente n'est pas une indisponibilité du marché.
-  return { positions, categoryRates, warnings: market.loading ? [] : warnings, referenceNotes, updatedAt: updated.sort()[0] };
+  return { positions, warnings: market.loading ? [] : warnings, referenceNotes, updatedAt: updated.sort()[0] };
 }
 
 export function groupedInvestments(positions: Position[]) {
@@ -126,6 +125,6 @@ export function freezeChangedReadings(previous: Reading[], next: Reading[], mark
   return next.map(r => {
     if (oldReadings.get(r.id) === JSON.stringify(r)) return r;
     const live = livePositions(r, market);
-    return { ...r, positions: live.positions, categoryRates: live.categoryRates };
+    return { ...r, positions: live.positions };
   });
 }
