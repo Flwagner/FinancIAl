@@ -14,6 +14,8 @@ export const marketInstruments = [
   // Identité du placement détenu distincte de la référence de calcul autorisée.
   { symbol: 'BITC.PA', code: 'EPA:BITC', isin: 'GB00BLD4ZL17', name: 'CoinShares Bitcoin ETP', currency: 'EUR', referenceSymbol: 'BTC-EUR', referenceNote: 'Approximation par le bitcoin spot en euros : hors frais, suivi et horaires propres à CoinShares. Historique annuel BITC.PA inexploitable sur Yahoo.' },
   { symbol: 'FRSGE001BQW9', code: 'FRSGE001BQW9', isin: 'FRSGE001BQW9', name: 'GOLD/SGE OPEN', currency: 'EUR', referenceSymbol: 'SGLD.MI', referenceNote: 'Approximation par Invesco Physical Gold ETC coté en euros : produit différent de GOLD/SGE OPEN, frais et mécanismes Société Générale non reproduits.' },
+  // Même part que la cotation Paris : cours EUR direct, sans approximation.
+  { symbol: 'GLDA.DE', code: 'XETRA:GLDA', isin: 'FR0013416716', name: 'Amundi Physical Gold ETC C', currency: 'EUR' },
   { symbol: 'BTC-EUR', code: 'BTCEUR', name: 'Bitcoin / euro (spot)', currency: 'EUR' },
   { symbol: 'SGLD.MI', code: 'BIT:SGLD', isin: 'IE00B579F325', name: 'Invesco Physical Gold ETC', currency: 'EUR' },
 ] as const;

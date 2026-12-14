@@ -96,12 +96,13 @@ test('relevé JEQP codé par ISIN : taux EUR appliqué, devise étrangère ignor
   assert.equal(foreign.positions[0].rate, base.rate);
   assert.match(foreign.warnings.join(' '), /indisponible/);
 });
-test('ISIN des huit placements BoursoBank : identité préservée, références EUR distinctes', () => {
+test('ISIN des neuf placements BoursoBank : identité préservée, références EUR distinctes', () => {
   const expected = [
     ['IE0002XZSHO1', 'WPEA.PA'], ['FR001400U5Q4', 'DCAM.PA'],
     ['FR0013412038', 'PCEU.PA'], ['FR0013412020', 'PAEEM.PA'],
     ['FR0013412012', 'PAASI.PA'], ['IE00BDBRDM35', 'AGGH.MI'],
     ['GB00BLD4ZL17', 'BITC.PA'], ['FRSGE001BQW9', 'FRSGE001BQW9'],
+    ['FR0013416716', 'GLDA.DE'],
   ];
   for (const [isin, symbol] of expected) {
     assert.equal(symbolForCode(` ${isin.toLowerCase()} `), symbol);
@@ -141,6 +142,17 @@ test('approximations explicites BTC-EUR et SGLD.MI : pas de réétiquetage du pr
     assert.equal(wrongCurrency.positions[0].rate, base.rate);
     assert.match(wrongCurrency.warnings.join(' '), /indisponible/);
   }
+});
+test('ETC or Amundi : cours EUR direct sur Xetra, sans approximation', () => {
+  const instrument = marketInstruments.find(i => i.symbol === 'GLDA.DE');
+  assert.equal(instrument?.currency, 'EUR');
+  assert.ok(instrument && !('referenceSymbol' in instrument));
+  const held = { ...reading, positions: [{ ...base, name: 'Or', category: 'Or', code: 'FR0013416716' }] };
+  const result = livePositions(held, { returns: [{ ...performance, currency: 'EUR', symbol: 'GLDA.DE', rate: -5.18 }], statuses: [] }, now);
+  assert.equal(result.positions[0].rate, -5.18);
+  assert.equal(result.positions[0].code, 'FR0013416716');
+  assert.deepEqual(result.referenceNotes, []);
+  assert.deepEqual(result.warnings, []);
 });
 test('obligations automatiques : AGGH en EUR remplace le taux manuel', () => {
   const bonds = { ...reading, positions: [{ ...base, code: 'IE00BDBRDM35', category: 'Obligations' }] };

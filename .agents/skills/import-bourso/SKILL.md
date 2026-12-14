@@ -82,7 +82,8 @@ Règles de lecture :
    | AMUNDI PEA MSCI EUROPE … | ETF Europe | PEA | FR0013412038 |
    | ISHARES MSCI WORLD SWAP PEA … | WPEA | PEA | IE0002XZSHO1 |
    | COINSHARES BITCOIN ETF | Bitcoin | CTO | GB00BLD4ZL17 |
-   | GOLD/SGE OPEN | Or | CTO | FRSGE001BQW9 |
+   | AMUNDI PHYSICAL GOLD ETC … | Or | CTO | FR0013416716 |
+   | *(ancien, archivé)* GOLD/SGE OPEN | — | CTO | FRSGE001BQW9 |
    | ISHARES CORE GLOBAL AGGREGATE BOND … | Obligations | CTO | IE00BDBRDM35 |
    | *(absent des captures)* JEQP | JEQP | CTO | IE000U9J8HX9 — Trade Republic, hors périmètre |
 
