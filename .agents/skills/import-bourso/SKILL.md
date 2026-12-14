@@ -33,7 +33,7 @@ L'import complet tient en **~11 appels**. Toute étape qui sort de ce plan doit 
 
 2. `browser_navigate` vers `http://localhost:<port>/#settings`.
 3. `browser_evaluate` avec le snippet **A** (§6) → lignes, total, date, catégories repliées. Si `rows` est vide, l'application affiche l'écran de connexion : se connecter une fois (§2.1) puis relancer le snippet ; ne jamais réessayer en boucle.
-4. `browser_fill_form` avec un seul appel pour tous les montants modifiés.
+4. `browser_fill_form` avec un seul appel pour tous les montants modifiés (`Montant N`, où `N` est le `n` du snippet A, **pas** le rang affiché).
 5. `browser_evaluate` **A** à nouveau → relire les valeurs, recalculer le total attendu.
 6. `browser_click` sur `button:has-text("Enregistrer mon portefeuille")` (une seule fois).
 7. `browser_evaluate` sur `[role=status]` → message de succès.
@@ -99,13 +99,16 @@ Règles de lecture :
 1. Onglet **Saisie des données**. Si le snippet A renvoie `draftBanner: true` (brouillon obsolète), cliquer **Recharger le brouillon** avant toute saisie ; sinon l'enregistrement est refusé.
 2. Si le snippet A liste des catégories dans `collapsed`, les déplier (clic sur le bouton de la catégorie) : les champs des lignes masquées ne sont pas rendus. Sinon, toutes les catégories sont déjà ouvertes.
 3. Renseigner les montants avec **un seul** `browser_fill_form`, une entrée par ligne modifiée, `target: 'input[aria-label="Montant N"]'`, `type: 'textbox'`, valeur entière en euros (chaîne, sans séparateur). L'index `N` est stable pendant la saisie et la modification recalcule le total automatiquement.
-4. Ne modifier aucun autre champ : **Catégorie** (colonne « Classe d’actifs »), **Enveloppe**, **Code**, **Regroupement**, **Taux**, **Source**. Ne jamais saisir de code : cela changerait la source du taux.
-5. Relancer le snippet **A** et contrôler :
+
+   **`N` est le `n` renvoyé par le snippet A (numéro de l'`aria-label`), jamais le rang de la ligne à l'écran** : l'ordre du DOM est différent (SCPI d'abord, puis actions, puis le reste). Exemple mesuré : la 10ᵉ ligne affichée est WPEA, alors que `Montant 10` désigne **ETF Europe**. Ne jamais déduire `N` en comptant les noms dans le désordre d'affichage — reprendre la liste `rows` du snippet A et s'y référer par `n` + `nom` avant de remplir.
+4. Ne jamais cibler une ligne SCPI (`source: louve`) : son `Montant` est `readonly`, et `browser_fill_form` échoue après 5 s de timeout. Ces montants viennent de Louve, pas des captures Bourso.
+5. Ne modifier aucun autre champ : **Catégorie** (colonne « Classe d’actifs »), **Enveloppe**, **Code**, **Regroupement**, **Taux**, **Source**. Ne jamais saisir de code : cela changerait la source du taux.
+6. Relancer le snippet **A** et contrôler :
    - chaque `montant` relu correspond à la valeur saisie ;
    - `total` = ancien total + Σ(nouveau − ancien) des lignes touchées, à l'arrondi près (les anciens montants peuvent garder des centimes masqués : tolérer 0,50 € par champ modifié, arrondi à l'euro supérieur).
-6. Cliquer **une seule fois** sur `button:has-text("Enregistrer mon portefeuille")`, puis lire `[role=status]` : attendu « Portefeuille du jour enregistré. Les montants mensuels figés sont conservés. ».
-7. En cas d'erreur (conflit de version, validation, réseau) : ne pas réessayer en aveugle. Relire l'état, rapporter, et ne reprendre qu'après avoir compris l'écart.
-8. Ne jamais utiliser « Figer le mois en cours » ni toucher aux objectifs ou aux simulations. L'enregistrement crée le relevé du jour : ne pas antidater.
+7. Cliquer **une seule fois** sur `button:has-text("Enregistrer mon portefeuille")`, puis lire `[role=status]` : attendu « Portefeuille du jour enregistré. Les montants mensuels figés sont conservés. ».
+8. En cas d'erreur (conflit de version, validation, réseau) : ne pas réessayer en aveugle. Relire l'état, rapporter, et ne reprendre qu'après avoir compris l'écart.
+9. Ne jamais utiliser « Figer le mois en cours » ni toucher aux objectifs ou aux simulations. L'enregistrement crée le relevé du jour : ne pas antidater.
 
 ## 4. Tableau récapitulatif après enregistrement
 
@@ -147,7 +150,7 @@ Règles de présentation :
 | Enveloppe | `select[aria-label="Enveloppe N"]` |
 | Code | `input[aria-label="Code N"]` |
 | Regroupement | `input[aria-label="Regroupement N"]` |
-| Montant | `input[aria-label="Montant N"]` (spinbutton) |
+| Montant | `input[aria-label="Montant N"]` (spinbutton). `N` = `n` du snippet A : l'ordre du DOM (et donc l'ordre d'affichage) diffère. `readonly` si la source est `louve` (SCPI) |
 | Taux / Source | `input[aria-label="Taux N"]` / `select[aria-label="Source N"]` |
 | Total | texte `Total : 247 847 €` (espaces fines) |
 | Date du relevé | texte `Montants au JJ/MM/AAAA` |
